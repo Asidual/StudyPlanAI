@@ -1,0 +1,552 @@
+/* StudyPlanAI — one stylesheet, custom properties, light/dark from the OS setting.
+   Calm and readable: this is a tool for one to two hours of daily study, not a product page. */
+
+:root {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --text: #1f2430;
+  --muted: #6b7280;
+  --accent: #3d5a80;
+  --accent-text: #ffffff;
+  --border: #e3e1da;
+  --ok: #2f7a4f;
+  --ok-bg: #eaf5ee;
+  --bad: #b3261e;
+  --bad-bg: #fbeaea;
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(20, 20, 20, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191b20;
+    --surface: #23262d;
+    --text: #e7e6e2;
+    --muted: #9aa0ac;
+    --accent: #7ea3d0;
+    --accent-text: #0f141c;
+    --border: #34383f;
+    --ok: #6fce97;
+    --ok-bg: #123522;
+    --bad: #ef9a94;
+    --bad-bg: #3a1a18;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+a {
+  color: var(--accent);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.3;
+  margin: 0 0 0.5em;
+}
+
+/* --- layout ---------------------------------------------------------- */
+
+main {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4rem;
+}
+
+.reading {
+  max-width: 38rem;
+}
+
+/* --- top bar ----------------------------------------------------------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar .brand {
+  font-weight: 700;
+  font-size: 1.1rem;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.topbar nav {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.topbar nav a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.topbar nav a:hover {
+  color: var(--accent);
+}
+
+/* --- generic interactive elements -------------------------------------- */
+
+button,
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font: inherit;
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+button:hover,
+.btn:hover {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button.primary,
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+button.primary:hover,
+.btn.primary:hover {
+  filter: brightness(1.08);
+}
+
+button.danger,
+.danger {
+  background: transparent;
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+button.danger:hover {
+  background: var(--bad-bg);
+}
+
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+}
+
+button.link:hover {
+  text-decoration: underline;
+}
+
+button.link.close {
+  color: var(--muted);
+  margin-top: 1rem;
+}
+
+/* --- text utilities ------------------------------------------------------ */
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--bad);
+  background: var(--bad-bg);
+  border: 1px solid var(--bad);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.9rem;
+}
+
+/* --- banner (offline notice) -------------------------------------------- */
+
+.banner {
+  background: var(--bad-bg);
+  color: var(--bad);
+  text-align: center;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+}
+
+/* --- cards / stacks / rows ----------------------------------------------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* --- overlay / settings panel -------------------------------------------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  justify-content: flex-end;
+  z-index: 20;
+}
+
+.panel {
+  width: min(22rem, 100%);
+  height: 100%;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  padding: 1.5rem;
+  overflow-y: auto;
+}
+
+.panel dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 0.75rem;
+  margin: 1rem 0;
+}
+
+.panel dt {
+  color: var(--muted);
+}
+
+.panel dd {
+  margin: 0;
+}
+
+/* --- forms ---------------------------------------------------------------- */
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+input,
+select {
+  font: inherit;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+input:focus,
+select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  margin: 0 0 1rem;
+}
+
+legend {
+  padding: 0 0.4rem;
+  font-weight: 600;
+}
+
+/* --- progress bar ----------------------------------------------------------- */
+
+.progress {
+  position: relative;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+  margin: 0.5rem 0 1rem;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 150ms ease;
+}
+
+.progress-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+/* --- day list (Plan page) ---------------------------------------------------- */
+
+.daylist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.daylist li {
+  border-bottom: 1px solid var(--border);
+}
+
+.daylist li:last-child {
+  border-bottom: none;
+}
+
+.daylist a,
+.daylist span {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 1rem;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.daylist a:hover {
+  background: var(--bg);
+}
+
+.daylist li.current {
+  background: var(--ok-bg);
+}
+
+.daylist .mark {
+  width: 1.2rem;
+  text-align: center;
+  color: var(--ok);
+}
+
+.daylist .daynum {
+  color: var(--muted);
+  min-width: 5.5rem;
+}
+
+.daylist .daytitle {
+  flex: 1;
+}
+
+.daylist .tag {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.daylist .score {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- build/lesson generation progress ---------------------------------------- */
+
+.stages {
+  list-style: none;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.stages li {
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.stages li.done {
+  border-color: var(--ok);
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.stages li.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.progressview .log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 20rem;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.progressview .log li {
+  padding: 0.45rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.progressview .log li:last-child {
+  border-bottom: none;
+}
+
+.progressview .log li.warn {
+  color: var(--bad);
+}
+
+.progressview .log li.done {
+  color: var(--ok);
+}
+
+.progressview .log li.error {
+  color: var(--bad);
+}
+
+/* --- lesson: explanation ------------------------------------------------------ */
+
+.lesson-body {
+  display: flex;
+  gap: 2rem;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.keypoints {
+  flex: 1;
+  min-width: 14rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+}
+
+.keypoints h3 {
+  margin-top: 0;
+}
+
+/* --- exercises ------------------------------------------------------------------ */
+
+.exercise {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.exercise .solution {
+  background: var(--ok-bg);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+}
+
+/* --- quiz ---------------------------------------------------------------------- */
+
+.quiz .option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius);
+}
+
+.quiz .option.chosen {
+  background: var(--bg);
+}
+
+.quiz .option.correct {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.quiz .option.wrong {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.quiz .score-line {
+  font-weight: 600;
+}
+
+/* --- stepper (lesson navigation) -------------------------------------------------- */
+
+.stepper {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1rem 0 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.stepper .step {
+  border: none;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  padding: 0.6rem 0.2rem;
+  color: var(--muted);
+}
+
+.stepper .step.active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.complete {
+  margin-top: 1.5rem;
+}

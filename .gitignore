@@ -18,3 +18,7 @@ Thumbs.db
 
 # Subagent-driven development scratch space
 .superpowers/
+
+# Frontend build artifacts and dependencies
+FrontEnd/node_modules/
+FrontEnd/dist/
