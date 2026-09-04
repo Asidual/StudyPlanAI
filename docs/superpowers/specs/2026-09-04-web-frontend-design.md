@@ -147,8 +147,9 @@ When a `plan` job finishes it saves `plan.json` and clears the lessons directory
 }
 ```
 
-When `answered` is true the response also carries `answers`, `score`, `total` and, per question, the
-correct index. Stripping `answer` before the quiz is submitted is what makes the quiz a quiz; the
+When `answered` is true the response also carries `answers`, the correct index on each question,
+and `result` — the same `{score, total, corrections}` the quiz submission returns, graded here so
+the browser never scores anything itself. Stripping `answer` before the quiz is submitted is what makes the quiz a quiz; the
 CLI currently prints the correct option next to each question.
 
 `POST /api/lesson/{day}` → starts a `lesson` job that generates and saves the lesson. `202` with a
@@ -230,7 +231,7 @@ Storage access for these fields goes through two new methods on `JsonStorage`
 FrontEnd/
   package.json  vite.config.js  index.html
   src/
-    main.jsx  App.jsx  api.js  theme.css
+    main.jsx  App.jsx  state.jsx  api.js  theme.css
     pages/     Today.jsx  NewPlan.jsx  Lesson.jsx  Plan.jsx
     components/  ProgressBar.jsx  StageList.jsx  Quiz.jsx  Exercise.jsx
                  KeyPoints.jsx  SettingsPanel.jsx

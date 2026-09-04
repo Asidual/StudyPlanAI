@@ -15,3 +15,6 @@ demo/data/*
 Thumbs.db
 .vscode/
 .idea/
+
+# Subagent-driven development scratch space
+.superpowers/

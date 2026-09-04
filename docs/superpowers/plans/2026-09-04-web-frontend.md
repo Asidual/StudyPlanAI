@@ -37,6 +37,7 @@
 | `demo/tests/test_web_service.py` | grading, progress, state, validation |
 | `demo/tests/test_web_api.py` | every route through `TestClient` |
 | `FrontEnd/src/api.js` | the only module that talks to the server |
+| `FrontEnd/src/state.jsx` | the app-state context: one `/api/state` load, `refresh()`, the offline flag |
 | `FrontEnd/src/App.jsx` | routing and the shared shell (header, settings panel, offline banner) |
 | `FrontEnd/src/pages/*.jsx` | one file per screen |
 | `FrontEnd/src/components/*.jsx` | reusable pieces |
@@ -72,6 +73,7 @@ Create `demo/tests/test_web_jobs.py`:
 
 import sys
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -89,6 +91,7 @@ def wait_until(predicate, timeout=2.0):
         while not predicate():
             if deadline.is_set():
                 raise AssertionError("condition not reached within timeout")
+            time.sleep(0.005)
     finally:
         timer.cancel()
 
@@ -169,8 +172,9 @@ def test_events_from_skips_what_the_client_already_has():
     runner = JobRunner()
     job = runner.start("plan", lambda report: (report("a"), report("b"), {})[-1])
     wait_until(lambda: job.state == "done")
-    replayed = [e for e in runner.events_from(job, 2, heartbeat=0.05) if e is not None]
-    assert [e.text for e in replayed] == ["b", ""]
+    replayed = [e for e in runner.events_from(job, 1, heartbeat=0.05) if e is not None]
+    assert [e.text for e in replayed] == ["b", ""]   # "a" sits at index 0 and is skipped
+    assert [e.text for e in runner.events_from(job, 2, heartbeat=0.05) if e is not None] == [""]
 ```
 
 - [ ] **Step 2: Run the test to verify it fails**
@@ -263,6 +267,21 @@ class JobRunner:
             job.events.append(Event(i=len(job.events), type=type_, text=text, resumed=resumed))
             self._cond.notify_all()
 
+    def _finish(self, job: Job, state: str, result: dict | None, error: str | None) -> None:
+        """Set the terminal state and append its event under ONE lock.
+
+        Two locks would leave a window where the job already reads as finished while its last event
+        does not exist yet. A reader arriving in that window returns without ever yielding the done
+        event, and the browser sits forever on a build that has actually finished.
+        """
+        with self._cond:
+            job.result = result
+            job.error = error
+            job.state = state
+            self._current = None
+            job.events.append(Event(i=len(job.events), type=state, text=error or ""))
+            self._cond.notify_all()
+
     def _run(self, job: Job, work: Callable[[Callable[[str], None]], dict]) -> None:
         def report(line: str) -> None:
             type_, resumed = classify(str(line))
@@ -271,17 +290,9 @@ class JobRunner:
         try:
             result = work(report)
         except Exception as e:  # any failure ends the job; the message reaches the browser
-            with self._cond:
-                job.error = str(e) or e.__class__.__name__
-                job.state = ERROR
-                self._current = None
-            self._append(job, ERROR, job.error or "")
+            self._finish(job, ERROR, None, str(e) or e.__class__.__name__)
             return
-        with self._cond:
-            job.result = result
-            job.state = DONE
-            self._current = None
-        self._append(job, DONE, "")
+        self._finish(job, DONE, result, None)
 
     def events_from(self, job: Job, index: int, heartbeat: float = 15.0) -> Iterator[Event | None]:
         """Yield events from `index` on, then block for new ones. `None` is a heartbeat tick.
@@ -432,7 +443,7 @@ git commit -m "Store quiz answers and per-day progress"
   - `build_lesson_job(cfg, storage, day) -> Callable[[Callable[[str], None]], dict]`
   - `public_lesson(lesson: dict) -> dict`
   - `grade_quiz(lesson: dict, answers: list) -> dict`
-  - `submit_quiz(storage, day, answers, today: date) -> dict`
+  - `submit_quiz(storage, day, answers) -> dict`
   - `complete_day(storage, day, today: date) -> dict`
 
 - [ ] **Step 1: Write the failing test**
@@ -505,6 +516,7 @@ def test_public_lesson_hides_the_answers_until_they_are_given():
     assert answered["answered"] is True
     assert [q["answer"] for q in answered["quiz"]] == [1, 3]
     assert answered["answers"] == [1, 0]
+    assert answered["result"] == service.grade_quiz(LESSON, [1, 0])
 
 
 def test_grade_quiz_counts_and_explains_every_question():
@@ -528,7 +540,7 @@ def test_grade_quiz_pads_a_short_answer_list():
 
 
 def test_submit_quiz_saves_the_answers_and_the_score(storage):
-    result = service.submit_quiz(storage, 1, [1, 3], today=date(2026, 9, 4))
+    result = service.submit_quiz(storage, 1, [1, 3])
     assert result == {"score": 2, "total": 2, "corrections": [
         {"index": 0, "chosen": 1, "correct": 1, "ok": True},
         {"index": 1, "chosen": 3, "correct": 3, "ok": True}]}
@@ -537,15 +549,15 @@ def test_submit_quiz_saves_the_answers_and_the_score(storage):
 
 
 def test_submit_quiz_overwrites_a_previous_attempt(storage):
-    service.submit_quiz(storage, 1, [0, 0], today=date(2026, 9, 4))
-    service.submit_quiz(storage, 1, [1, 3], today=date(2026, 9, 4))
+    service.submit_quiz(storage, 1, [0, 0])
+    service.submit_quiz(storage, 1, [1, 3])
     assert storage.load_plan()["progress"]["1"]["score"] == 2
     assert storage.load_lesson(1)["answers"] == [1, 3]
 
 
 def test_submit_quiz_without_a_lesson_is_an_error(storage):
     with pytest.raises(service.ValidationError):
-        service.submit_quiz(storage, 2, [0], today=date(2026, 9, 4))
+        service.submit_quiz(storage, 2, [0])
 
 
 def test_complete_day_advances_and_records_the_date(storage):
@@ -780,7 +792,11 @@ def public_lesson(lesson: dict) -> dict:
         if answered:
             shown["answer"] = question.get("answer")
         quiz.append(shown)
-    return {**lesson, "quiz": quiz, "answered": answered}
+    shown_lesson = {**lesson, "quiz": quiz, "answered": answered}
+    if answered:
+        # Graded here, once, so the browser never has to score anything itself.
+        shown_lesson["result"] = grade_quiz(lesson, lesson["answers"])
+    return shown_lesson
 
 
 def grade_quiz(lesson: dict, answers: list) -> dict:
@@ -796,7 +812,7 @@ def grade_quiz(lesson: dict, answers: list) -> dict:
     return {"score": score, "total": len(questions), "corrections": corrections}
 
 
-def submit_quiz(storage, day: int, answers: list, today: date | None = None) -> dict:
+def submit_quiz(storage, day: int, answers: list) -> dict:
     lesson = storage.load_lesson(day)
     if lesson is None:
         raise ValidationError(f"day {day} has no lesson yet")
@@ -882,6 +898,7 @@ Create `demo/tests/test_web_api.py`:
 
 import sys
 import threading
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -924,6 +941,7 @@ def wait_for(job, state, timeout=3.0):
         while job.state != state:
             if limit.is_set():
                 raise AssertionError(f"job stayed in {job.state}")
+            time.sleep(0.005)
     finally:
         timer.cancel()
 
@@ -994,6 +1012,7 @@ def test_get_lesson_hides_the_answer_then_shows_it(client):
     client.post("/api/lesson/1/quiz", json={"answers": [1]})
     body = client.get("/api/lesson/1").json()
     assert body["answered"] is True and body["quiz"][0]["answer"] == 1
+    assert body["result"]["score"] == 1
 
 
 def test_post_lesson_generates_and_saves_it(client):
@@ -1038,8 +1057,9 @@ def test_job_snapshot_lists_the_artifacts_on_disk(client):
     client.storage.build_store().save("03_curriculum", {"modules": []})
     release = threading.Event()
     job = client.runner.start("plan", lambda report: (report("hello"), release.wait(2), {})[-1])
-    while not job.events:
-        pass
+    deadline = time.monotonic() + 3
+    while not job.events and time.monotonic() < deadline:
+        time.sleep(0.005)
     body = client.get(f"/api/jobs/{job.id}").json()
     assert body["state"] == "running" and body["kind"] == "plan"
     assert body["artifacts"] == ["00_inputs", "03_curriculum"]
@@ -1249,7 +1269,8 @@ def create_app(cfg: dict, storage, environ: Mapping | None = None,
     # --- the built UI ---
 
     if (dist_dir / "index.html").exists():
-        app.mount("/assets", StaticFiles(directory=dist_dir / "assets"), name="assets")
+        if (dist_dir / "assets").is_dir():
+            app.mount("/assets", StaticFiles(directory=dist_dir / "assets"), name="assets")
 
         @app.get("/{full_path:path}")
         def spa(full_path: str):
@@ -1392,13 +1413,16 @@ git commit -m "Add the web command to the demo CLI"
 
 **Files:**
 - Create: `FrontEnd/package.json`, `FrontEnd/vite.config.js`, `FrontEnd/index.html`, `FrontEnd/.gitignore`
-- Create: `FrontEnd/src/main.jsx`, `FrontEnd/src/App.jsx`, `FrontEnd/src/api.js`, `FrontEnd/src/theme.css`
+- Create: `FrontEnd/src/main.jsx`, `FrontEnd/src/state.jsx`, `FrontEnd/src/App.jsx`, `FrontEnd/src/api.js`, `FrontEnd/src/theme.css`
 - Create: `FrontEnd/src/components/SettingsPanel.jsx`
 - Modify: `.gitignore` at the repository root (ignore `FrontEnd/node_modules` and `FrontEnd/dist`)
 
 **Interfaces:**
 - Consumes: the API from Task 4.
 - Produces, from `api.js`: `getState`, `getPlan`, `deletePlan`, `createPlan(body)`, `resumePlan()`, `getLesson(day)`, `generateLesson(day)`, `submitQuiz(day, answers)`, `completeDay(day)`, `getJob(id)`, `subscribeJob(id, from, {onEvent, onEnd})` returning an unsubscribe function, and `ApiError` carrying `status` and `message`.
+  From `state.jsx`: `StateProvider({ children })` and `useAppState() -> { state, refresh, offline }`.
+  The context lives in its own file so pages can read it without importing `App.jsx`, which imports
+  them — a cycle that survives a bundler but breaks Vite's hot reload.
 
 - [ ] **Step 1: Scaffold the project**
 
@@ -1542,37 +1566,34 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App.jsx'
+import { StateProvider } from './state.jsx'
 import './theme.css'
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
-      <App />
+      <StateProvider>
+        <App />
+      </StateProvider>
     </BrowserRouter>
   </React.StrictMode>,
 )
 ```
 
-`FrontEnd/src/App.jsx` — loads `/api/state` once, shares it through a context, renders the header
-and the routes, and shows a banner when the API is unreachable:
+`FrontEnd/src/state.jsx` — loads `/api/state` once and shares it. It is a separate file because
+`App.jsx` imports the pages and the pages need the context: putting it in `App.jsx` would make every
+page import the module that imports it.
 
 ```jsx
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { Link, Route, Routes } from 'react-router-dom'
 import { getState } from './api.js'
-import SettingsPanel from './components/SettingsPanel.jsx'
-import Today from './pages/Today.jsx'
-import NewPlan from './pages/NewPlan.jsx'
-import Lesson from './pages/Lesson.jsx'
-import Plan from './pages/Plan.jsx'
 
 const StateContext = createContext(null)
 export const useAppState = () => useContext(StateContext)
 
-export default function App() {
+export function StateProvider({ children }) {
   const [state, setState] = useState(null)
   const [offline, setOffline] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const refresh = useCallback(async () => {
     try {
@@ -1591,7 +1612,29 @@ export default function App() {
   }, [offline, refresh])
 
   return (
-    <StateContext.Provider value={{ state, refresh }}>
+    <StateContext.Provider value={{ state, refresh, offline }}>{children}</StateContext.Provider>
+  )
+}
+```
+
+`FrontEnd/src/App.jsx` — the header, the settings panel, the offline banner and the routes:
+
+```jsx
+import { useState } from 'react'
+import { Link, Route, Routes } from 'react-router-dom'
+import SettingsPanel from './components/SettingsPanel.jsx'
+import Today from './pages/Today.jsx'
+import NewPlan from './pages/NewPlan.jsx'
+import Lesson from './pages/Lesson.jsx'
+import Plan from './pages/Plan.jsx'
+import { useAppState } from './state.jsx'
+
+export default function App() {
+  const { offline } = useAppState()
+  const [settingsOpen, setSettingsOpen] = useState(false)
+
+  return (
+    <>
       {offline && <div className="banner">Server non raggiungibile. Riprovo…</div>}
       <header className="topbar">
         <Link to="/" className="brand">StudyPlanAI</Link>
@@ -1610,7 +1653,7 @@ export default function App() {
           <Route path="/day/:day" element={<Lesson />} />
         </Routes>
       </main>
-    </StateContext.Provider>
+    </>
   )
 }
 ```
@@ -1621,7 +1664,7 @@ export default function App() {
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { deletePlan } from '../api.js'
-import { useAppState } from '../App.jsx'
+import { useAppState } from '../state.jsx'
 
 export default function SettingsPanel({ onClose }) {
   const { state, refresh } = useAppState()
@@ -1731,7 +1774,7 @@ Behaviour, exactly:
 import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { getPlan } from '../api.js'
-import { useAppState } from '../App.jsx'
+import { useAppState } from '../state.jsx'
 import ProgressBar from '../components/ProgressBar.jsx'
 
 export default function Today() {
@@ -1892,14 +1935,13 @@ while running, only to refresh `artifacts`. On a `done` event call `onDone(job.r
 final `getJob`; on `error` call `onError(text)`.
 
 ```jsx
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getJob, subscribeJob } from '../api.js'
 import StageList from './StageList.jsx'
 
 export default function JobProgress({ jobId, kind, onDone, onError }) {
   const [events, setEvents] = useState([])
   const [artifacts, setArtifacts] = useState([])
-  const finished = useRef(false)
 
   useEffect(() => {
     let stop = () => {}
@@ -1908,7 +1950,6 @@ export default function JobProgress({ jobId, kind, onDone, onError }) {
       setEvents(job.events)
       setArtifacts(job.artifacts)
       if (job.state !== 'running') {
-        finished.current = true
         return job.state === 'done' ? onDone(job) : onError(job.error)
       }
       poll = setInterval(() => {
@@ -1917,7 +1958,6 @@ export default function JobProgress({ jobId, kind, onDone, onError }) {
       stop = subscribeJob(jobId, job.events.length, {
         onEvent: (event) => setEvents((list) => [...list, event]),
         onEnd: (event) => {
-          finished.current = true
           clearInterval(poll)
           if (event.type === 'done') getJob(jobId).then(onDone).catch(() => onDone(null))
           else onError(event.text)
@@ -1959,7 +1999,7 @@ Behaviour, in order:
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPlan, resumePlan } from '../api.js'
-import { useAppState } from '../App.jsx'
+import { useAppState } from '../state.jsx'
 import JobProgress from '../components/JobProgress.jsx'
 
 const LEVELS = [['beginner', 'principiante'], ['intermediate', 'intermedio'], ['advanced', 'avanzato']]
@@ -2187,8 +2227,9 @@ Behaviour, in order:
    `kind="lesson"`; `{"already": true}` → re-fetch. A `409` shows "C'è già una generazione in corso".
 3. Once the lesson is loaded, render a three-step stepper: *Spiegazione*, *Esercizi*, *Quiz*, with
    the current step visible and Avanti/Indietro buttons. Clicking a step goes there directly.
-4. The Quiz step gets `initialAnswers`/`initialResult` when `lesson.answered` is true, built from
-   `lesson.answers` and the `answer` fields the API then includes.
+4. The Quiz step gets `initialAnswers`/`initialResult` from `lesson.answers` and `lesson.result`
+   when `lesson.answered` is true. The page never computes a score: `GET /api/lesson/{day}` already
+   carries the graded `result` for a day that was answered.
 5. Below the quiz: **Segna come completato** → `completeDay(day)` → `refresh()` → navigate to `/`.
    Hidden when the day is already in `progress`.
 
@@ -2196,7 +2237,7 @@ Behaviour, in order:
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { completeDay, generateLesson, getLesson, submitQuiz } from '../api.js'
-import { useAppState } from '../App.jsx'
+import { useAppState } from '../state.jsx'
 import Explanation from '../components/Explanation.jsx'
 import Exercise from '../components/Exercise.jsx'
 import JobProgress from '../components/JobProgress.jsx'
@@ -2243,14 +2284,6 @@ export default function Lesson() {
   if (!lesson) return <p className="muted">Preparo la lezione…</p>
 
   const answered = lesson.answered
-  const initialResult = answered ? {
-    score: lesson.quiz.filter((q, i) => q.answer === lesson.answers[i]).length,
-    total: lesson.quiz.length,
-    corrections: lesson.quiz.map((q, i) => ({
-      index: i, chosen: lesson.answers[i], correct: q.answer,
-      ok: q.answer === lesson.answers[i],
-    })),
-  } : null
 
   return (
     <article>
@@ -2271,7 +2304,7 @@ export default function Lesson() {
           <Quiz
             questions={lesson.quiz}
             initialAnswers={answered ? lesson.answers : null}
-            initialResult={initialResult}
+            initialResult={answered ? lesson.result : null}
             onSubmit={(answers) => submitQuiz(day, answers)}
           />
           <button
