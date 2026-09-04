@@ -3,7 +3,8 @@ the model only writes titles for the skeleton Python built (schedule_days, added
 
 import math
 
-from core.context import PlanInputs
+from core.context import ArtifactError, BuildContext, PlanInputs, call_role
+from core.prompts import load_prompt, render_days_block, render_modules_block
 
 KINDS = ("study", "practice", "review")
 TITLE_MAX = 120
@@ -97,3 +98,102 @@ def fallback_day(day: dict, curriculum: dict) -> dict:
         goal = "; ".join(day["outcomes"])
     prerequisites = "none" if day["day"] == 1 else f"Days 1-{day['day'] - 1}"
     return {"title": title[:TITLE_MAX], "goal": goal, "prerequisites": prerequisites}
+
+
+# ---------------------------------------------------------------------------
+# Titles (one model call, spec 5.5)
+# ---------------------------------------------------------------------------
+
+STEP = "[3/5] Scheduler"
+
+# One reply carries every day of the plan, so the window has to grow with N: a 60-day plan puts
+# ~60 skeleton lines in the prompt and asks for ~60 title/goal/prerequisites entries back, which
+# does not fit in the default 8192 and would come back truncated.
+TITLES_NUM_CTX_MIN = 8192
+TITLES_NUM_CTX_MAX = 16384
+TITLES_TOKENS_PER_DAY = 220
+
+
+def titles_num_ctx(total_days: int) -> int:
+    """Context window for the titles call, scaled to the number of days and capped at 16384."""
+    return min(TITLES_NUM_CTX_MAX, max(TITLES_NUM_CTX_MIN, 2048 + TITLES_TOKENS_PER_DAY * total_days))
+
+
+def parse_title_entries(reply: dict, total_days: int) -> dict[int, dict]:
+    """{day: {"title", "goal", "prerequisites"}} for every usable entry of a titles/repair reply."""
+    if not isinstance(reply, dict) or not isinstance(reply.get("days"), list):
+        raise ArtifactError("reply has no 'days' list")
+    by_day: dict[int, dict] = {}
+    for e in reply["days"]:
+        if not isinstance(e, dict):
+            continue
+        d = e.get("day")
+        if isinstance(d, bool) or not isinstance(d, int) or not 1 <= d <= total_days or d in by_day:
+            continue
+        title = e.get("title")
+        if not isinstance(title, str) or not title.strip():
+            continue
+        by_day[d] = {
+            "title": title.strip()[:TITLE_MAX],
+            "goal": str(e.get("goal", "") or "").strip(),
+            "prerequisites": str(e.get("prerequisites", "") or "").strip() or "none",
+        }
+    return by_day
+
+
+def apply_titles(skeleton: dict, reply: dict, curriculum: dict, ctx: BuildContext) -> dict:
+    """Merge the model's titles into the skeleton; days the model skipped get a fallback."""
+    by_day = parse_title_entries(reply, skeleton["total_days"])
+    days = []
+    for sk in skeleton["days"]:
+        written = by_day.get(sk["day"])
+        if written is None:
+            ctx.warn(f"Scheduler: no title for day {sk['day']} in the reply, using a fallback")
+            days.append({**sk, **fallback_day(sk, curriculum), "title_source": "fallback"})
+        else:
+            days.append({**sk, **written, "title_source": "model"})
+    return {**skeleton, "days": days}
+
+
+def validate_schedule(obj: dict, ctx: BuildContext) -> dict:
+    """Validator for 04_schedule.json on resume: exactly N well-formed, numbered days."""
+    n = ctx.inputs.total_days
+    if not isinstance(obj, dict) or not isinstance(obj.get("days"), list):
+        raise ArtifactError("no 'days' list")
+    days = obj["days"]
+    if len(days) != n:
+        raise ArtifactError(f"{len(days)} days instead of {n}")
+    for i, d in enumerate(days, start=1):
+        ok = (isinstance(d, dict) and d.get("day") == i and d.get("kind") in KINDS
+              and isinstance(d.get("module_ids"), list) and isinstance(d.get("outcomes"), list)
+              and isinstance(d.get("title"), str) and d["title"].strip())
+        if not ok:
+            raise ArtifactError(f"day {i} is malformed")
+    return {"total_days": n, "minutes_per_day": ctx.inputs.minutes_per_day, "review_days": review_days(n), "days": days}
+
+
+def schedule_days(ctx: BuildContext, curriculum: dict) -> dict:
+    """Stage 04: build the skeleton (pure), then one model call for titles; N days guaranteed."""
+    inputs = ctx.inputs
+    skeleton = build_skeleton(inputs, curriculum)
+    budget = study_days(inputs.total_days) * inputs.minutes_per_day
+    estimate = sum(m["estimated_minutes"] for m in curriculum["modules"])
+    if estimate > budget:
+        ctx.warn(f"Scheduler: curriculum estimates {estimate} min but the budget is {budget} min; the plan is compressed")
+    ctx.report(f"{STEP}: {inputs.total_days} days laid out ({len(skeleton['review_days'])} review); writing titles...")
+    t0 = ctx.clock()
+    prompt = load_prompt("schedule_titles").format(
+        topic=inputs.topic,
+        level=inputs.level,
+        language=inputs.language,
+        total_days=inputs.total_days,
+        minutes_per_day=inputs.minutes_per_day,
+        modules_block=render_modules_block(curriculum["modules"]),
+        days_block=render_days_block(skeleton["days"]),
+    )
+    schedule = call_role(ctx, "scheduler", prompt, lambda reply, c: apply_titles(skeleton, reply, curriculum, c),
+                         num_ctx=titles_num_ctx(inputs.total_days))
+    fallbacks = sum(1 for d in schedule["days"] if d["title_source"] == "fallback")
+    suffix = f" ({fallbacks} fallback titles)" if fallbacks else ""
+    ctx.report(f"{STEP}: done in {ctx.clock() - t0:.0f} s{suffix}")
+    return schedule

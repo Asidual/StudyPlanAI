@@ -141,3 +141,98 @@ def test_fallback_titles():
     review = {"day": 5, "kind": "review", "module_ids": ["m1", "m2"], "outcomes": []}
     assert fallback_day(review, cur) == {"title": "Review: Linear regression, Trees",
                                          "goal": "Integrate and review what was learned so far", "prerequisites": "Days 1-4"}
+
+
+# --- titles (model half) -----------------------------------------------------
+
+from conftest import CURRICULUM_REPLY, titles_reply  # noqa: E402
+from core.context import ArtifactError  # noqa: E402
+from core.roles.curriculum import validate_curriculum  # noqa: E402
+from core.roles.scheduler import (  # noqa: E402
+    apply_titles, parse_title_entries, schedule_days, titles_num_ctx, validate_schedule,
+)
+
+
+@pytest.fixture
+def cur(make_ctx):
+    import copy
+    return validate_curriculum(copy.deepcopy(CURRICULUM_REPLY), make_ctx())
+
+
+def test_parse_title_entries_filters_bad_entries():
+    reply = {"days": [
+        {"day": 1, "title": " One ", "goal": "g", "prerequisites": ""},
+        {"day": 1, "title": "dup"}, {"day": 0, "title": "zero"}, {"day": 11, "title": "late"},
+        {"day": True, "title": "bool"}, {"day": 2, "title": "   "}, {"day": 3, "title": "Three"}, "junk",
+    ]}
+    entries = parse_title_entries(reply, 10)
+    assert entries == {1: {"title": "One", "goal": "g", "prerequisites": "none"},
+                       3: {"title": "Three", "goal": "", "prerequisites": "none"}}
+    with pytest.raises(ArtifactError):
+        parse_title_entries({"nope": []}, 10)
+
+
+def test_apply_titles_uses_model_text_and_fallbacks(make_ctx, cur):
+    ctx = make_ctx()
+    skeleton = build_skeleton(INPUTS, cur)
+    reply = titles_reply(10)
+    del reply["days"][6]  # day 7 (review) missing
+    schedule = apply_titles(skeleton, reply, cur, ctx)
+    assert len(schedule["days"]) == 10
+    assert schedule["days"][0]["title"] == "Title 1" and schedule["days"][0]["title_source"] == "model"
+    assert schedule["days"][6]["title"] == "Review: Linear regression, Logistic regression, Gradient descent"
+    assert schedule["days"][6]["title_source"] == "fallback"
+    assert schedule["days"][6]["kind"] == "review" and schedule["days"][6]["module_ids"] == ["m1", "m2", "m3"]
+    assert any("day 7" in w and "fallback" in w for w in ctx.warnings)
+
+
+def test_schedule_days_always_has_n_days(make_ctx, cur):
+    ctx = make_ctx(replies=[titles_reply(3)])  # model wrote only 3 of 10 days
+    schedule = schedule_days(ctx, cur)
+    assert [d["day"] for d in schedule["days"]] == list(range(1, 11))
+    assert sum(1 for d in schedule["days"] if d["title_source"] == "fallback") == 7
+    assert any("7 fallback titles" in r for r in ctx.reports)
+    prompt = ctx.model.prompts[0]
+    assert "Day 1 [study, m1] outcomes: Fit a line by least squares" in prompt
+    assert "Day 10 [review, m1+m2+m3+m4]" in prompt
+    assert '- m1 "Linear regression" (est. 120 min; prerequisites: none)' in prompt
+    assert "Language for titles, goals and prerequisites: Italian" in prompt
+
+
+def test_schedule_days_warns_when_estimates_exceed_budget(make_ctx, cur):
+    ctx = make_ctx(replies=[titles_reply(10)])
+    cur["modules"][3]["estimated_minutes"] = 1000  # total 1320 > 480
+    schedule_days(ctx, cur)
+    assert any("1320 min but the budget is 480 min" in w for w in ctx.warnings)
+
+
+def test_schedule_days_retries_once_when_reply_has_no_days(make_ctx, cur):
+    ctx = make_ctx(replies=[{"oops": 1}, titles_reply(10)])
+    schedule = schedule_days(ctx, cur)
+    assert ctx.model.calls == 2
+    assert all(d["title_source"] == "model" for d in schedule["days"])
+
+
+def test_validate_schedule_accepts_produced_and_rejects_wrong_count(make_ctx, cur):
+    ctx = make_ctx(replies=[titles_reply(10)])
+    schedule = schedule_days(ctx, cur)
+    assert validate_schedule(schedule, ctx) == schedule
+    with pytest.raises(ArtifactError, match="9 days instead of 10"):
+        validate_schedule({**schedule, "days": schedule["days"][:9]}, ctx)
+    broken = {**schedule, "days": [{**schedule["days"][0], "title": ""}] + schedule["days"][1:]}
+    with pytest.raises(ArtifactError, match="day 1 is malformed"):
+        validate_schedule(broken, ctx)
+
+
+# The titles reply carries every day at once, so its context window must grow with N.
+
+@pytest.mark.parametrize("n, expected", [(1, 8192), (10, 8192), (27, 8192), (28, 8208), (60, 15248)])
+def test_titles_num_ctx_grows_with_the_number_of_days(n, expected):
+    assert titles_num_ctx(n) == expected
+    assert 8192 <= titles_num_ctx(n) <= 16384
+
+
+def test_schedule_days_passes_the_scaled_num_ctx(make_ctx, cur):
+    ctx = make_ctx(replies=[titles_reply(10)])
+    schedule_days(ctx, cur)
+    assert ctx.model.num_ctx == [titles_num_ctx(10)]
