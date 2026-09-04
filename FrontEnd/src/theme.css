@@ -8,6 +8,7 @@
   --muted: #6b7280;
   --accent: #3d5a80;
   --accent-text: #ffffff;
+  --accent-bg: #e9eff6;
   --border: #e3e1da;
   --ok: #2f7a4f;
   --ok-bg: #eaf5ee;
@@ -25,6 +26,7 @@
     --muted: #9aa0ac;
     --accent: #7ea3d0;
     --accent-text: #0f141c;
+    --accent-bg: #1c2b3a;
     --border: #34383f;
     --ok: #6fce97;
     --ok-bg: #123522;
@@ -61,6 +63,35 @@ h2,
 h3 {
   line-height: 1.3;
   margin: 0 0 0.5em;
+  font-weight: 700;
+}
+
+h1 {
+  font-size: 1.6rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  font-size: 1.05rem;
+}
+
+/* --- focus ------------------------------------------------------------- */
+
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: var(--accent);
 }
 
 /* --- layout ---------------------------------------------------------- */
@@ -73,6 +104,16 @@ main {
 
 .reading {
   max-width: 38rem;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+}
+
+.reading p {
+  margin: 0 0 1.4em;
+}
+
+.reading p:last-child {
+  margin-bottom: 0;
 }
 
 /* --- top bar ----------------------------------------------------------- */
@@ -283,12 +324,6 @@ select {
   color: var(--text);
 }
 
-input:focus,
-select:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 fieldset {
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -362,7 +397,12 @@ legend {
 }
 
 .daylist li.current {
-  background: var(--ok-bg);
+  background: var(--accent-bg);
+}
+
+.daylist a:focus-visible,
+.daylist span:focus-visible {
+  outline-offset: -2px;
 }
 
 .daylist .mark {
@@ -421,7 +461,14 @@ legend {
 .stages li.active {
   border-color: var(--accent);
   color: var(--accent);
+  background: var(--accent-bg);
   font-weight: 600;
+}
+
+.stages li.skipped {
+  border-style: dashed;
+  color: var(--muted);
+  opacity: 0.7;
 }
 
 .progressview .log {
@@ -470,6 +517,7 @@ legend {
 .keypoints {
   flex: 1;
   min-width: 14rem;
+  max-width: 20rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -478,6 +526,25 @@ legend {
 
 .keypoints h3 {
   margin-top: 0;
+}
+
+.keypoints li {
+  margin-bottom: 0.5em;
+}
+
+.keypoints li:last-child {
+  margin-bottom: 0;
+}
+
+/* Stays in view next to the reading column on screens wide enough to hold both side by side;
+   on narrower screens it wraps below the text and sticking it would fight the sticky topbar. */
+@media (min-width: 56rem) {
+  .keypoints {
+    position: sticky;
+    top: 4.5rem;
+    max-height: calc(100vh - 6rem);
+    overflow-y: auto;
+  }
 }
 
 /* --- exercises ------------------------------------------------------------------ */
@@ -490,7 +557,7 @@ legend {
 }
 
 .exercise .solution {
-  background: var(--ok-bg);
+  background: var(--accent-bg);
   border-radius: var(--radius);
   padding: 0.75rem 1rem;
 }
@@ -503,20 +570,45 @@ legend {
   gap: 0.5rem;
   padding: 0.4rem 0.6rem;
   border-radius: var(--radius);
+  border: 1px solid transparent;
+}
+
+.quiz .option:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .quiz .option.chosen {
   background: var(--bg);
+  border-color: var(--border);
 }
 
 .quiz .option.correct {
   background: var(--ok-bg);
   color: var(--ok);
+  border-color: var(--ok);
+  font-weight: 600;
+}
+
+.quiz .option.correct::after {
+  content: "Corretta";
+  margin-left: auto;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
 }
 
 .quiz .option.wrong {
   background: var(--bad-bg);
   color: var(--bad);
+  border-color: var(--bad);
+  font-weight: 600;
+}
+
+.quiz .option.wrong::after {
+  content: "La tua risposta";
+  margin-left: auto;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
 }
 
 .quiz .score-line {
