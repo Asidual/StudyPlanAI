@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { completeDay, generateLesson, getLesson, getPlan, submitQuiz } from '../api.js'
+import { completeDay, generateLesson, getLesson, getPlan, getState, submitQuiz } from '../api.js'
 import { useAppState } from '../state.jsx'
 import Explanation from '../components/Explanation.jsx'
 import Exercise from '../components/Exercise.jsx'
@@ -51,10 +51,15 @@ export default function Lesson() {
   // development React.StrictMode mounts this effect twice, and without the guard the first run's
   // POST /api/lesson/{day} would still be in flight when the second starts, racing it into a 409
   // that overwrites the real job progress with an error.
+  //
+  // Every success path also clears `error`: leaving day D while its generation is running and
+  // coming back re-enters here, gets a 409 (the same job is still running) and sets `error` -
+  // and when that original job's own onDone later arrives (guarded above to still apply, since
+  // the user is back on D) and loads the finished lesson, a stale error must not keep hiding it.
   async function load(isCurrent = () => true) {
     try {
       const l = await getLesson(day)
-      if (isCurrent()) setLesson(normalizeLesson(l))
+      if (isCurrent()) { setLesson(normalizeLesson(l)); setError(null) }
       return
     } catch (e) {
       if (e.status !== 404) { if (isCurrent()) setError(friendlyError(e)); return }
@@ -63,10 +68,28 @@ export default function Lesson() {
     try {
       const started = await generateLesson(day)
       if (!isCurrent()) return
-      if (started?.job_id) setJob({ id: started.job_id, day })
-      else setLesson(normalizeLesson(await getLesson(day)))
+      if (started?.job_id) { setJob({ id: started.job_id, day }); setError(null) }
+      else { setLesson(normalizeLesson(await getLesson(day))); setError(null) }
     } catch (e2) {
-      if (isCurrent()) setError(friendlyError(e2))
+      if (!isCurrent()) return
+      if (e2.status === 409) {
+        // The generation this 409 refers to is very likely the one this same user just started
+        // for this same day (only one job runs at a time). Rather than dead-ending on a message,
+        // reattach to it so the page keeps watching and lands on the lesson when it finishes.
+        try {
+          const state = await getState()
+          if (!isCurrent()) return
+          const running = state.running_job
+          if (running?.kind === 'lesson') { setJob({ id: running.id, day }); setError(null); return }
+          if (running?.kind === 'plan') {
+            setError('È in corso la creazione di un nuovo piano di studio. Riprova tra qualche minuto.')
+            return
+          }
+        } catch {
+          // getState itself failed: fall through to the generic message below.
+        }
+      }
+      setError(friendlyError(e2))
     }
   }
 
