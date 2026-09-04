@@ -4,7 +4,7 @@ An AI tutor that builds a day-by-day study plan for any topic and, every day, de
 
 Runs fully **locally** with an open-weight model (Ollama or LM Studio). No cloud is required; an optional web-search key lets the plan builder ground the curriculum in current sources.
 
-> Status: **demo** — CLI only, single user, local JSON storage.
+> Status: **demo** — CLI and browser interface, single user, local JSON storage.
 > See [`docs/project_description.md`](docs/project_description.md) for the full vision.
 
 ## How it works
@@ -49,6 +49,18 @@ python demo.py reset      # deletes the current plan
 
 `today` asks at the end whether you completed the lesson; if yes, the plan advances to the next day.
 
+## Browser interface
+
+The same loop is also available in the browser: a React + Vite single-page app in `FrontEnd/` talking
+to a FastAPI adapter in `demo/delivery/web/`. It drives the same four setup inputs, streams build and
+lesson progress live, and grades the quiz — the CLI and the browser read and write the same files in
+`demo/data/`, so you can freely switch between them.
+
+```bash
+cd FrontEnd && npm run build   # build the SPA once (or `npm run dev` while iterating on it)
+cd demo && python demo.py web  # serve the SPA and the API, then open the printed URL
+```
+
 ## Configuration (`demo/config.json`)
 
 | Key | Description |
@@ -75,11 +87,12 @@ $env:STUDYPLAN_SEARCH_API_KEY = "tvly-..."   # current shell only
 
 - [x] Phase 1 flow diagram (`docs/phase1_profile_setup.drawio`)
 - [x] CLI demo with local model
-- [ ] Automatic quiz grading and progress tracking
+- [x] Automatic quiz grading and progress tracking (browser interface)
+- [x] First web UI (`FrontEnd/` + `demo/delivery/web/`)
 - [ ] Multiple concurrent sessions (topics)
 - [ ] User profile + persistence on Supabase
 - [ ] Daily notifications (desktop / email / Telegram)
-- [ ] Web or desktop UI
+- [ ] Desktop UI
 
 ## License
 

@@ -12,19 +12,24 @@ We are validating the core loop with the smallest possible surface. Do not build
 
 **In scope**
 - CLI in `demo/demo.py` (entry point) with four commands: `create`, `today`, `status`, `reset`. The code lives in `demo/core/` (pipeline, roles, prompts — pure logic), `demo/backends/` (Ollama/LM Studio model client, Tavily search client), `demo/storage/` (JSON files) and `demo/delivery/cli.py`.
+- Browser interface: a React + Vite SPA in `FrontEnd/` over a FastAPI adapter in `demo/delivery/web/`
+  (`python demo.py web`). It drives the same four inputs, shows build progress over SSE, delivers the
+  daily lesson and grades the quiz. Design: `docs/superpowers/specs/2026-09-04-web-frontend-design.md`.
+  The CLI keeps working unchanged.
+- Quiz grading and per-day progress: `plan.json → progress` and `day_NN.json → answers`.
 - Exactly 4 setup inputs: topic, total days, minutes per day, starting level (`beginner` / `intermediate` / `advanced`). No other inputs, no CLI flags.
 - Plan creation is a deterministic Python pipeline of four roles (design: `docs/superpowers/specs/2026-09-04-multi-agent-plan-generation-design.md`): optional researcher (`prompts/research_queries.txt`, `prompts/research_distil.txt`), curriculum architect (`prompts/curriculum.txt`), scheduler (Python arithmetic + `prompts/schedule_titles.txt`), reviewer (`prompts/review.txt`, one repair round via `prompts/repair_titles.txt`). Every intermediate artifact is saved in `demo/data/plan_build/` and an interrupted `create` resumes from the last valid one.
 - Daily lesson: one model call (`prompts/lesson.txt`). All prompts return JSON only.
 - Local storage as JSON in `demo/data/` (`plan.json`, `lessons/day_NN.json`, `plan_build/*.json`).
 - Local inference only: Ollama (default, `gemma4:26b`) or LM Studio, selected in `demo/config.json`. The only network access is the optional web search, enabled solely by the `STUDYPLAN_SEARCH_API_KEY` environment variable — never put the key in `config.json`.
 
-**Out of scope for now** (see roadmap): login, Supabase, multiple sessions, notifications, web/desktop UI, quiz grading, cloud APIs.
+**Out of scope for now** (see roadmap): login, Supabase, multiple sessions, notifications, desktop UI, cloud APIs.
 
 ## Conventions
 
 - Language: **English** for code, comments, commit messages and docs. Generated lesson content follows `config.json → language` (currently Italian).
-- Python 3.10+, standard library plus `requests` only. Do not add dependencies without a clear reason; if you do, update `requirements.txt`.
-- Layout follows `roadmap.md` → "Architecture direction": `core/` has no I/O side effects (roles receive a `BuildContext` and never print or touch files directly), `backends/` talk to servers, `storage/` owns file paths, `delivery/` owns the terminal. Add a role's logic to `core/roles/`, its prompt to `prompts/`, its tests to `tests/`.
+- Python 3.10+, standard library plus `requests`, `fastapi`, `uvicorn` and (test-only) `httpx`. Do not add dependencies without a clear reason; if you do, update `requirements.txt`. `FrontEnd/` is the only Node toolchain in the repository.
+- Layout follows `roadmap.md` → "Architecture direction": `core/` has no I/O side effects (roles receive a `BuildContext` and never print or touch files directly), `backends/` talk to servers, `storage/` owns file paths, `delivery/` owns the interfaces (`cli.py` for the terminal, `web/` for the browser). Add a role's logic to `core/roles/`, its prompt to `prompts/`, its tests to `tests/`.
 - Every model reply goes through a validator (`validate_<artifact>`) that normalises minor deviations with a warning and raises `ArtifactError` only on unrecoverable shape problems; `call_role` retries once on `ArtifactError`.
 - Prompts live in `demo/prompts/*.txt` as `str.format` templates. Literal braces must be doubled (`{{ }}`). Never inline prompts in Python.
 - Model output is untrusted: always parse through `extract_json()` and validate the shape (day count, required keys) before saving. Warn, don't crash, on minor deviations.
@@ -46,6 +51,8 @@ We are validating the core loop with the smallest possible surface. Do not build
 3. `python demo.py today`, answer `y`, run `today` again → should move to day 2.
 4. Check `data/plan.json`, `data/plan_build/*.json` and `data/lessons/` are well-formed JSON; `plan.json → days` has exactly the requested number of days.
 5. Unit tests: `.venv/Scripts/python.exe -m pytest demo/tests -q` from the repo root. They mock the model and the search API; keep it that way.
+6. Browser: `cd FrontEnd && npm run build`, then `cd demo && python demo.py web` and repeat steps 2–4
+   from the interface. Frontend changes only need `npm run dev` with the Python server running.
 
 Tests live under `demo/tests/` (`conftest.py` provides `FakeModel`, `FakeSearch` and `make_ctx`). Any logic that does not need a model — validators, scheduler arithmetic, prompt rendering, storage, CLI flow — must have a test.
 

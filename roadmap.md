@@ -26,8 +26,10 @@ Validate the core loop with a CLI and a local model.
 
 Make the loop trustworthy before adding surface area.
 
-- Interactive quiz in the CLI: user answers, score is computed and saved per day.
-- Progress model: completion dates, quiz scores, streak.
+- Interactive quiz: user answers, score is computed and saved per day. **Done**, delivered through the
+  browser interface (`demo/delivery/web/`) rather than the CLI, which stays read-only for quizzes.
+- Progress model: completion dates, quiz scores, streak. **Done** (`plan.json → progress`,
+  `day_NN.json → answers`), also via the browser.
 - Prompt schema validation (hand-written validators per artifact; pydantic deferred) and a retry when the model returns malformed JSON. **Done** for plan generation (multi-role pipeline, see `docs/superpowers/specs/2026-09-04-multi-agent-plan-generation-design.md`).
 - Basic **adaptation**: if a quiz score is low, the next lesson starts with a short recap of the weak points; if consistently high, the plan can be compressed.
 - Unit tests for parsing, storage and prompt formatting (model mocked). **Done**.
@@ -65,7 +67,10 @@ Close the accountability loop.
 
 Decide app vs website only now, with real usage data.
 
-- Likely first step: a lightweight web UI (FastAPI + simple frontend, or a desktop app with a web view) over the same core module.
+- A first web UI already exists as part of the demo: a React + Vite SPA in `FrontEnd/` over a FastAPI
+  adapter in `demo/delivery/web/` (`python demo.py web`), covering the daily loop for a single local
+  session (Oggi, Nuovo piano, Piano, Lezione). This is not the phase's exit criterion — sessions,
+  onboarding for a non-technical user, and the app-vs-website decision below are still open.
 - Screens: onboarding (Phase 1 flow diagram), dashboard of sessions, today's lesson with inline quiz, progress/history.
 - **Exit criterion:** a non-technical user can complete onboarding and a first lesson unaided.
 
