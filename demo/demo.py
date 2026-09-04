@@ -16,6 +16,7 @@ import sys
 
 import requests
 
+from core.context import PipelineError
 from core.parsing import ModelOutputError
 from delivery.cli import main
 
@@ -34,7 +35,8 @@ if __name__ == "__main__":
         main()
     except requests.exceptions.ConnectionError:
         sys.exit("Cannot reach the model server. Is Ollama / LM Studio running?")
-    except ModelOutputError as e:
+    except (ModelOutputError, PipelineError) as e:
         sys.exit(f"Model error: {e}")
     except KeyboardInterrupt:
-        print("\nInterrupted.")
+        print("\nInterrupted. If a plan was being built, run  python demo.py create  again to resume "
+              "from the last saved step.")

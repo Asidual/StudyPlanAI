@@ -79,3 +79,92 @@ def test_main_rejects_unknown_backend(tmp_path):
     with patch.object(cli, "load_config", return_value={"backend": "nope", "model": "m"}):
         with pytest.raises(SystemExit, match="Unknown backend"):
             cli.main(["status"])
+
+
+# --- create (pipeline wiring) --------------------------------------------------
+
+from core.context import PlanInputs  # noqa: E402
+
+ANSWERS = ["Algebra lineare", "3", "30", "beginner"]
+BUILT = {**PLAN, "topic": "Algebra lineare", "total_days": 3, "minutes_per_day": 30,
+         "days": [{"day": d, "title": f"T{d}", "goal": "g", "prerequisites": "none", "kind": "study", "module_ids": ["m1"]} for d in (1, 2, 3)],
+         "build": {"warnings": ["w1"], "remaining_issues": [{"day": 2, "type": "other", "description": "meh", "fix_hint": ""}]}}
+
+
+def test_create_asks_four_questions_and_runs_pipeline(storage, capsys):
+    storage.save_lesson(1, LESSON)  # stale lessons from a previous plan
+    with patch("builtins.input", side_effect=ANSWERS) as inp, patch.object(cli, "build_plan", return_value=BUILT) as bp:
+        cli.cmd_create(CFG, storage, environ={})
+    assert inp.call_count == 4
+    ctx = bp.call_args.args[0]
+    assert ctx.inputs == PlanInputs("Algebra lineare", 3, 30, "beginner", "Italian")
+    assert ctx.search is None and ctx.search_provider == "none" and ctx.model_name == "test-model"
+    assert ctx.num_ctx_curriculum == 16384 and ctx.max_results_per_query == 5
+    assert ctx.store.build_dir == storage.build_dir
+    assert storage.load_plan() == BUILT
+    assert storage.load_lesson(1) is None
+    out = capsys.readouterr().out
+    assert "web research off" in out and "about 10 minutes" in out
+    assert "[ ] Day  2: T2" in out  # print_plan
+    assert "Warnings:" in out and "- w1" in out
+    assert "Unresolved review issues:" in out and "day 2" in out and "meh" in out
+
+
+def test_create_passes_config_and_env_to_the_pipeline(storage):
+    cfg = {**CFG, "num_ctx_curriculum": 12000, "search": {"provider": "tavily", "max_results_per_query": 2}}
+    with patch("builtins.input", side_effect=ANSWERS), patch.object(cli, "build_plan", return_value=BUILT) as bp:
+        cli.cmd_create(cfg, storage, environ={"STUDYPLAN_SEARCH_API_KEY": "k"})
+    ctx = bp.call_args.args[0]
+    assert ctx.search is not None and ctx.search.name == "tavily" and ctx.search_provider == "tavily"
+    assert ctx.num_ctx_curriculum == 12000 and ctx.max_results_per_query == 2
+    assert "k" not in str(ctx.store.load("00_inputs"))  # the key never lands in an artifact
+
+
+def test_create_resume_uses_saved_inputs_and_asks_nothing_else(storage, capsys):
+    store = storage.build_store()
+    store.save("00_inputs", {"topic": "Reti", "total_days": 7, "minutes_per_day": 45, "level": "advanced",
+                             "language": "Italian", "status": "in_progress"})
+    store.save("01_queries", {"skipped": True, "reason": "no_api_key", "queries": [], "results": []})
+    with patch("builtins.input", side_effect=["y"]) as inp, patch.object(cli, "build_plan", return_value=BUILT) as bp:
+        cli.cmd_create(CFG, storage, environ={})
+    assert inp.call_count == 1
+    assert bp.call_args.args[0].inputs == PlanInputs("Reti", 7, 45, "advanced", "Italian")
+    assert store.load("01_queries") is not None  # nothing wiped
+    assert "interrupted plan build" in capsys.readouterr().out.lower()
+
+
+def test_create_resume_declined_wipes_build_and_asks_questions(storage):
+    store = storage.build_store()
+    store.save("00_inputs", {"topic": "Reti", "total_days": 7, "minutes_per_day": 45, "level": "advanced",
+                             "language": "Italian", "status": "in_progress"})
+    with patch("builtins.input", side_effect=["n"] + ANSWERS) as inp, patch.object(cli, "build_plan", return_value=BUILT) as bp:
+        cli.cmd_create(CFG, storage, environ={})
+    assert inp.call_count == 5
+    assert bp.call_args.args[0].inputs.topic == "Algebra lineare"
+
+
+def test_create_does_not_offer_resume_for_a_complete_build(storage):
+    store = storage.build_store()
+    store.save("00_inputs", {"topic": "Old", "total_days": 2, "minutes_per_day": 10, "level": "beginner",
+                             "language": "Italian", "status": "complete"})
+    with patch("builtins.input", side_effect=ANSWERS) as inp, patch.object(cli, "build_plan", return_value=BUILT):
+        cli.cmd_create(CFG, storage, environ={})
+    assert inp.call_count == 4
+    assert store.load("00_inputs") is None  # wiped before the fresh build
+
+
+def test_create_overwrite_declined_touches_nothing(storage):
+    storage.save_plan(PLAN)
+    with patch("builtins.input", side_effect=["n"]), patch.object(cli, "build_plan") as bp:
+        cli.cmd_create(CFG, storage, environ={})
+    bp.assert_not_called()
+    assert storage.load_plan() == PLAN
+
+
+def test_reset_also_wipes_build_artifacts(storage):
+    storage.save_plan(PLAN)
+    storage.build_store().save("00_inputs", {"status": "complete"})
+    with patch("builtins.input", return_value="y"):
+        cli.cmd_reset(CFG, storage)
+    assert storage.build_store().status() is None
+    assert not storage.build_dir.exists()

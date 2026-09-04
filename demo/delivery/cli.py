@@ -8,18 +8,21 @@ Commands:
 """
 
 import argparse
+import os
 import sys
 import textwrap
-from datetime import date
 
-from backends.model import call_model
+from backends.model import LocalModelClient, call_model
+from backends.search import ENV_KEY, make_search_client
+from core.context import BuildContext, PlanInputs
 from core.lesson import build_lesson_prompt
-from core.prompts import load_prompt
+from core.pipeline import build_plan
 from storage.config import load_config
 from storage.json_store import JsonStorage
 
 LEVELS = ("beginner", "intermediate", "advanced")
 BACKENDS = ("ollama", "lmstudio")
+EXPECTED_MINUTES = 10
 
 
 # ---------------------------------------------------------------------------
@@ -63,53 +66,73 @@ def require_plan(storage: JsonStorage) -> dict:
 # Commands
 # ---------------------------------------------------------------------------
 
-def cmd_create(cfg: dict, storage: JsonStorage) -> None:
-    if storage.plan_exists():
-        answer = ask("A plan already exists. Overwrite it? (y/N)", default="n").lower()
-        if answer != "y":
-            return
-
+def ask_inputs(cfg: dict) -> PlanInputs:
+    """The four setup questions. They are the only user inputs; the whole pipeline runs behind them."""
     print("\n=== StudyPlanAI - new study plan ===\n")
     topic = ask("1) Topic to study (e.g. Machine Learning algorithms)", validator=lambda s: len(s) > 2)
     total_days = ask("2) Total days", default=10, cast=int, validator=lambda n: 1 <= n <= 60)
     minutes = ask("3) Minutes per day", default=60, cast=int, validator=lambda n: 10 <= n <= 480)
     level = ask("4) Starting level (beginner / intermediate / advanced)", default="beginner",
                 cast=str.lower, validator=lambda s: s in LEVELS)
+    return PlanInputs(topic=topic, total_days=total_days, minutes_per_day=minutes, level=level,
+                      language=cfg.get("language", "English"))
 
-    prompt = load_prompt("plan").format(
-        topic=topic,
-        total_days=total_days,
-        minutes_per_day=minutes,
-        level=level,
-        language=cfg.get("language", "English"),
+
+def cmd_create(cfg: dict, storage: JsonStorage, environ=None) -> None:
+    environ = os.environ if environ is None else environ
+    if storage.plan_exists():
+        answer = ask("A plan already exists. Overwrite it? (y/N)", default="n").lower()
+        if answer != "y":
+            return
+
+    store = storage.build_store()
+    inputs = None
+    if store.status() == "in_progress":
+        saved = store.load("00_inputs")
+        print(f'\nAn interrupted plan build was found: "{saved["topic"]}" - {saved["total_days"]} days x '
+              f'{saved["minutes_per_day"]} min, level {saved["level"]}.')
+        if ask("Resume it? (Y/n)", default="y").lower() == "y":
+            inputs = PlanInputs(topic=saved["topic"], total_days=saved["total_days"],
+                                minutes_per_day=saved["minutes_per_day"], level=saved["level"],
+                                language=saved.get("language", cfg.get("language", "English")))
+    if inputs is None:
+        store.wipe()
+        inputs = ask_inputs(cfg)
+
+    search = make_search_client(cfg, environ)
+    search_cfg = cfg.get("search") or {}
+    ctx = BuildContext(
+        inputs=inputs,
+        model=LocalModelClient(cfg),
+        search=search,
+        store=store,
+        report=print,
+        model_name=cfg["model"],
+        search_provider=search.name if search is not None else "none",
+        num_ctx_curriculum=cfg.get("num_ctx_curriculum", 16384),
+        max_results_per_query=search_cfg.get("max_results_per_query", 5),
     )
+    web = "on" if search is not None else f"off (set {ENV_KEY} to enable)"
+    print(f"\nBuilding the plan with {cfg['model']} ({cfg['backend']}), web research {web}.")
+    print(f"This runs 5 to 7 model calls and takes about {EXPECTED_MINUTES} minutes. "
+          "If interrupted, run create again to resume.\n")
 
-    print(f"\nGenerating the plan with {cfg['model']} ({cfg['backend']})... this may take a minute.\n")
-    result = call_model(cfg, prompt)
+    plan = build_plan(ctx)
 
-    days = result.get("days", [])
-    if len(days) != total_days:
-        print(f"[warn] Model returned {len(days)} days instead of {total_days}. Keeping them as-is.")
-    for i, d in enumerate(days, start=1):  # normalise numbering
-        d["day"] = i
-
-    plan = {
-        "topic": topic,
-        "total_days": len(days),
-        "minutes_per_day": minutes,
-        "level": level,
-        "language": cfg.get("language", "English"),
-        "model": cfg["model"],
-        "created": date.today().isoformat(),
-        "current_day": 1,
-        "summary": result.get("summary", ""),
-        "days": days,
-    }
     storage.save_plan(plan)
     storage.clear_lessons()
-
-    print(f"Plan saved to {storage.plan_file}\n")
+    print(f"\nPlan saved to {storage.plan_file}\n")
     print_plan(plan)
+    build = plan.get("build", {})
+    if build.get("warnings"):
+        print("\nWarnings:")
+        for w in build["warnings"]:
+            print(f"  - {w}")
+    if build.get("remaining_issues"):
+        print("\nUnresolved review issues:")
+        for issue in build["remaining_issues"]:
+            where = f"day {issue['day']}" if issue.get("day") is not None else "plan-wide"
+            print(wrap(f"- {where} ({issue['type']}): {issue['description']}"))
     print("\nRun  python demo.py today  to get the first lesson.")
 
 
@@ -193,6 +216,7 @@ def cmd_reset(cfg: dict, storage: JsonStorage) -> None:
         return
     storage.delete_plan()
     storage.clear_lessons()
+    storage.build_store().wipe()
     print("Done.")
 
 
