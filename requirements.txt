@@ -1,1 +1,4 @@
 requests>=2.31
+
+# Dev only: run the tests in demo/tests/
+pytest>=8

@@ -57,6 +57,7 @@ python demo.py reset      # deletes the current plan
 | `model` | model name (`gemma4:26b` for Ollama, the loaded model id for LM Studio) |
 | `ollama_url` / `lmstudio_url` | base URLs of the servers |
 | `num_ctx` | context window (8192 is enough for the demo) |
+| `think` | `false` disables the model's hidden reasoning (Ollama only): faster, and keeps the context free for the lesson |
 | `temperature` | keep it low (0.3–0.5) for reliable JSON |
 | `language` | language of the generated lessons |
 
