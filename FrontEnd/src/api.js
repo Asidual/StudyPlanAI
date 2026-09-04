@@ -48,6 +48,9 @@ export function subscribeJob(id, from, { onEvent, onEnd }) {
       onEnd(event)
     }
   }
-  source.onerror = () => source.close()
+  source.onerror = () => {
+    source.close()
+    onEnd({ type: 'error', text: 'Connessione al server interrotta. Riprova.' })
+  }
   return () => source.close()
 }
