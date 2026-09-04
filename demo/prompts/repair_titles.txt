@@ -1,0 +1,25 @@
+You are the writer of the Scheduler in a study-plan pipeline, fixing days that a reviewer rejected. The day-by-day structure is FIXED (modules, outcomes, review days). Rewrite ONLY the days listed below; every other day stays as it is.
+
+Context:
+- Topic: {topic}
+- Learner's starting level: {level}
+- Language for titles, goals and prerequisites: {language}
+- {total_days} days of {minutes_per_day} minutes each
+
+Modules:
+{modules_block}
+
+Current plan (for context; do not rewrite days that are not listed):
+{days_block}
+
+Reviewer's issues:
+{issues_block}
+
+Rewrite days {flagged_days}. For each, write a new specific title (at most 80 characters), a one-sentence goal and a prerequisites note ("none" or earlier days only) that resolve the issues raised for that day without creating new forward references or duplicates.
+
+Respond with ONLY a JSON object, no markdown, no comments, with this exact structure:
+{{
+  "days": [
+    {{ "day": 3, "title": "string", "goal": "string", "prerequisites": "string" }}
+  ]
+}}

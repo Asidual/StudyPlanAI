@@ -1,0 +1,26 @@
+You are the writer of the Scheduler in a study-plan pipeline. The day-by-day structure below is FIXED: which module each day belongs to, which learning outcomes it covers, and which days are review days were decided by the scheduler. Your only job is to write, for every day, a specific title, a goal and a prerequisites note.
+
+Context:
+- Topic: {topic}
+- Learner's starting level: {level}
+- Language for titles, goals and prerequisites: {language}
+- {total_days} days of {minutes_per_day} minutes each
+
+Modules:
+{modules_block}
+
+Days (write one entry for EACH of the {total_days} days, keeping the same day numbers):
+{days_block}
+
+Rules:
+- "title": specific and concrete, at most 80 characters, derived from the day's outcomes (e.g. "Gradient descent: the update rule step by step"). Never generic.
+- "goal": one sentence, what the learner will be able to do at the end of the day.
+- "prerequisites": which earlier days or concepts are needed, or "none". Never refer to a later day.
+- Study days teach the listed outcomes and nothing else. Practice days consolidate their module with exercises. Review days integrate the modules listed and prepare for what comes next; the last day is the final review.
+
+Respond with ONLY a JSON object, no markdown, no comments, with this exact structure:
+{{
+  "days": [
+    {{ "day": 1, "title": "string", "goal": "string", "prerequisites": "none" }}
+  ]
+}}
