@@ -102,6 +102,8 @@ All routes are under `/api`. All bodies are JSON. Errors use
 ```json
 {
   "has_plan": true,
+  "plan_summary": {"topic": "deep learning", "current_day": 4, "total_days": 10,
+                   "completed": 3, "streak": 2},
   "interrupted_build": {"topic": "deep learning", "total_days": 10,
                         "minutes_per_day": 120, "level": "intermediate"},
   "running_job": {"id": "…", "kind": "plan"},
@@ -110,8 +112,10 @@ All routes are under `/api`. All bodies are JSON. Errors use
 }
 ```
 
-`interrupted_build` and `running_job` are `null` when absent. `search_enabled` reflects whether
-`STUDYPLAN_SEARCH_API_KEY` is set; the key itself is never returned.
+`plan_summary`, `interrupted_build` and `running_job` are `null` when absent. `search_enabled`
+reflects whether `STUDYPLAN_SEARCH_API_KEY` is set; the key itself is never returned. `streak` is
+counted here rather than in the browser because it is domain arithmetic over completion dates, and
+the frontend holds no domain logic.
 
 `GET /api/plan` → the contents of `plan.json`, or `404` when there is none.
 
@@ -211,7 +215,8 @@ them.
 order, or `null` for a skipped question. It lives with the lesson because it is an answer to that
 lesson's questions.
 
-Streak and completion counts are derived from `progress` at read time; nothing extra is stored.
+Streak and completion counts are derived from `progress` at read time by
+`service.plan_summary`, and returned in `GET /api/state`; nothing extra is stored.
 
 Storage access for these fields goes through two new methods on `JsonStorage`
 (`record_progress`, `save_answers`) rather than the frontend or routes reaching into the JSON, so
