@@ -13,7 +13,6 @@ Backends: Ollama (default) or LM Studio, both local. See config.json.
 
 import argparse
 import json
-import re
 import shutil
 import sys
 import textwrap
@@ -21,6 +20,9 @@ from datetime import date
 from pathlib import Path
 
 import requests
+
+from backends.model import call_model
+from core.parsing import ModelOutputError
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
@@ -86,101 +88,6 @@ def wrap(text: str, indent: str = "  ") -> str:
         if line.strip() else ""
         for line in text.splitlines()
     )
-
-
-# ---------------------------------------------------------------------------
-# Model call (Ollama / LM Studio)
-# ---------------------------------------------------------------------------
-
-class ModelOutputError(ValueError):
-    """The model reply could not be parsed as JSON (missing, malformed or truncated)."""
-
-
-TRUNCATED_HINT = (
-    "Model output looks truncated: the JSON object was never closed. "
-    "Raise num_ctx in config.json or use fewer minutes per day."
-)
-
-
-def extract_json(text: str) -> dict:
-    """Parse JSON from the model output, tolerating markdown fences or prose around it."""
-    text = text.strip()
-    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE)
-    start = text.find("{")
-    if start == -1:
-        raise ModelOutputError(f"No JSON object found in model output:\n{text[:500]}")
-    try:
-        obj, _ = json.JSONDecoder().raw_decode(text, start)
-    except json.JSONDecodeError as e:
-        if text.count("{") > text.count("}"):
-            raise ModelOutputError(f"{TRUNCATED_HINT}\nOutput ends with: ...{text[-200:]}") from e
-        raise ModelOutputError(f"Model output is not valid JSON ({e}):\n{text[:500]}") from e
-    return obj
-
-
-def call_model(cfg: dict, prompt: str) -> dict:
-    """Send a prompt to the configured backend and return the parsed JSON reply.
-
-    Retries the same prompt once if the reply cannot be parsed (e.g. truncated output).
-    """
-    for attempt in (1, 2):
-        content = request_model(cfg, prompt)
-        try:
-            return extract_json(content)
-        except ModelOutputError as e:
-            if attempt == 2:
-                raise
-            print(f"[warn] {str(e).splitlines()[0]} Retrying once...")
-
-
-def request_model(cfg: dict, prompt: str) -> str:
-    """Send a prompt to the configured local backend and return the raw text reply."""
-    backend = cfg.get("backend", "ollama").lower()
-    timeout = cfg.get("timeout_seconds", 600)
-    system = "You are a precise assistant. You always answer with valid JSON only."
-
-    if backend == "ollama":
-        url = f"{cfg['ollama_url'].rstrip('/')}/api/chat"
-        payload = {
-            "model": cfg["model"],
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": prompt},
-            ],
-            "format": "json",
-            "stream": False,
-            # Thinking is on by default for gemma4 and can eat most of num_ctx,
-            # truncating the JSON reply. Keep it off unless the user opts in.
-            "think": cfg.get("think", False),
-            "options": {
-                "temperature": cfg.get("temperature", 0.4),
-                "num_ctx": cfg.get("num_ctx", 8192),
-            },
-        }
-        r = requests.post(url, json=payload, timeout=timeout)
-        r.raise_for_status()
-        content = r.json()["message"]["content"]
-
-    elif backend == "lmstudio":
-        url = f"{cfg['lmstudio_url'].rstrip('/')}/v1/chat/completions"
-        payload = {
-            "model": cfg["model"],
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": prompt},
-            ],
-            "temperature": cfg.get("temperature", 0.4),
-            "response_format": {"type": "json_object"},
-            "stream": False,
-        }
-        r = requests.post(url, json=payload, timeout=timeout)
-        r.raise_for_status()
-        content = r.json()["choices"][0]["message"]["content"]
-
-    else:
-        sys.exit(f"Unknown backend '{backend}'. Use 'ollama' or 'lmstudio'.")
-
-    return content
 
 
 # ---------------------------------------------------------------------------
