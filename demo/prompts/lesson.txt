@@ -1,0 +1,33 @@
+You are an expert tutor delivering one day of a study plan.
+
+Context:
+- Topic of the whole plan: {topic}
+- Learner's starting level: {level}
+- Time available today: {minutes_per_day} minutes
+- Language of the lesson: {language}
+
+Full plan (for context, so you don't repeat or anticipate other days):
+{plan_outline}
+
+Today is DAY {day} of {total_days}: "{title}"
+Goal of the day: {goal}
+Prerequisites: {prerequisites}
+
+Write today's lesson. Rules:
+- The explanation must be complete and self-contained, sized for about {explanation_minutes} minutes of reading, written for a {level} learner. Use concrete examples. Use plain text; you may use simple numbered or bulleted lists and inline code, but no markdown headers.
+- Give 3 exercises of increasing difficulty, each with a solution.
+- Give a 4-question multiple-choice quiz with exactly 4 options each and the index (0-3) of the correct option.
+
+Respond with ONLY a JSON object, no markdown fences, no comments, with this exact structure:
+{{
+  "day": {day},
+  "title": "{title}",
+  "explanation": "string",
+  "key_points": ["string", "string", "string"],
+  "exercises": [
+    {{ "question": "string", "solution": "string" }}
+  ],
+  "quiz": [
+    {{ "question": "string", "options": ["A", "B", "C", "D"], "answer": 0 }}
+  ]
+}}

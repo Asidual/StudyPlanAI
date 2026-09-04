@@ -1,0 +1,10 @@
+{
+  "backend": "ollama",
+  "model": "gemma4:26b",
+  "ollama_url": "http://localhost:11434",
+  "lmstudio_url": "http://localhost:1234",
+  "num_ctx": 8192,
+  "temperature": 0.4,
+  "timeout_seconds": 600,
+  "language": "Italian"
+}

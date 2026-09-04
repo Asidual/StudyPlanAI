@@ -1,0 +1,125 @@
+<mxfile host="app.diagrams.net" modified="2026-09-03T00:00:00.000Z" agent="Claude" version="24.0.0">
+  <diagram id="fase1" name="Fase 1 - Setup profilo e sessione">
+    <mxGraphModel dx="1200" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="1654" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ===== Titolo ===== -->
+        <mxCell id="title" value="FASE 1 – Setup profilo e creazione sessione di studio" style="text;html=1;align=center;fontSize=20;fontStyle=1;fontColor=#1A1A1A;" vertex="1" parent="1">
+          <mxGeometry x="200" y="-40" width="620" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Contenitori ===== -->
+        <mxCell id="grpA" value="A) PROFILO UTENTE — compilato una sola volta" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#E1F5FE;strokeColor=#0288D1;verticalAlign=top;fontStyle=1;fontColor=#01579B;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="240" y="360" width="340" height="310" as="geometry" />
+        </mxCell>
+        <mxCell id="grpB" value="B) SESSIONE DI STUDIO — ripetibile per ogni argomento" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#FFF8E1;strokeColor=#F9A825;verticalAlign=top;fontStyle=1;fontColor=#F57F17;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="240" y="710" width="340" height="490" as="geometry" />
+        </mxCell>
+        <mxCell id="grpC" value="C) GENERAZIONE PIANO E NOTIFICHE" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;fillColor=#E8F5E9;strokeColor=#43A047;verticalAlign=top;fontStyle=1;fontColor=#1B5E20;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="240" y="1240" width="340" height="440" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Flusso principale ===== -->
+        <mxCell id="n1" value="Utente apre l'app / sito" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="330" y="30" width="160" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n2" value="Registrazione / Login&lt;br&gt;&lt;i&gt;(Supabase Auth)&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="300" y="130" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n3" value="Profilo già&lt;br&gt;completato?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="320" y="230" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="nDash" value="Dashboard sessioni&lt;br&gt;→ &quot;Nuova sessione&quot;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="640" y="245" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Gruppo A -->
+        <mxCell id="q1" value="&lt;b&gt;Q1&lt;/b&gt; – Nome e Cognome" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0288D1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="400" width="220" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="q2" value="&lt;b&gt;Q2&lt;/b&gt; – Livello di istruzione" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0288D1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="490" width="220" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="saveA" value="Salva profilo su Supabase&lt;br&gt;&lt;i&gt;tabella: profiles&lt;/i&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#B3E5FC;strokeColor=#0288D1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="575" width="220" height="75" as="geometry" />
+        </mxCell>
+
+        <!-- Gruppo B -->
+        <mxCell id="q3" value="&lt;b&gt;Q3&lt;/b&gt; – Argomento da trattare&lt;br&gt;&lt;i&gt;(es. Algoritmi di Machine Learning)&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#F9A825;" vertex="1" parent="1">
+          <mxGeometry x="300" y="750" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="q4" value="&lt;b&gt;Q4&lt;/b&gt; – Ore da dedicare al giorno" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#F9A825;" vertex="1" parent="1">
+          <mxGeometry x="300" y="840" width="220" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="q5" value="&lt;b&gt;Q5&lt;/b&gt; – Giorni totali da dedicare" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#F9A825;" vertex="1" parent="1">
+          <mxGeometry x="300" y="925" width="220" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="q6" value="&lt;b&gt;Q6&lt;/b&gt; – Conoscenza del tema&lt;br&gt;&lt;i&gt;(autovalutazione)&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#F9A825;" vertex="1" parent="1">
+          <mxGeometry x="300" y="1010" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="q7" value="Riepilogo risposte&lt;br&gt;e conferma utente" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#F9A825;" vertex="1" parent="1">
+          <mxGeometry x="300" y="1100" width="220" height="55" as="geometry" />
+        </mxCell>
+
+        <!-- Gruppo C -->
+        <mxCell id="saveB" value="Salva sessione su Supabase&lt;br&gt;&lt;i&gt;tabella: sessions&lt;/i&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#C8E6C9;strokeColor=#43A047;" vertex="1" parent="1">
+          <mxGeometry x="300" y="1280" width="220" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="ai" value="&lt;b&gt;AI genera il piano di studio&lt;/b&gt;&lt;br&gt;monte ore = ore/giorno × giorni&lt;br&gt;livello iniziale = Q2 + Q6" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#43A047;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="300" y="1385" width="220" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="savePlan" value="Salva piano su Supabase&lt;br&gt;&lt;i&gt;tabelle: plans, daily_lessons&lt;/i&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#C8E6C9;strokeColor=#43A047;" vertex="1" parent="1">
+          <mxGeometry x="300" y="1490" width="220" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="notif" value="Scelta canale notifica giornaliera&lt;br&gt;&lt;i&gt;PC / Email / Telegram&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#43A047;" vertex="1" parent="1">
+          <mxGeometry x="300" y="1595" width="220" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="end" value="Fine Fase 1&lt;br&gt;→ &lt;b&gt;Fase 2&lt;/b&gt;: programma giornaliero" style="ellipse;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="310" y="1720" width="200" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Supabase e note a destra ===== -->
+        <mxCell id="supa" value="&lt;b&gt;SUPABASE&lt;/b&gt;&lt;br&gt;Auth + Postgres" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#D1C4E9;strokeColor=#512DA8;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="700" y="900" width="160" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="schema" value="&lt;b&gt;Dati salvati (bozza schema)&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;profiles&lt;/b&gt;: id, user_id, nome, cognome, livello_istruzione&lt;br&gt;&lt;br&gt;&lt;b&gt;sessions&lt;/b&gt;: id, user_id, argomento, ore_giorno, giorni_totali, conoscenza_iniziale, canale_notifica, stato&lt;br&gt;&lt;br&gt;&lt;b&gt;plans&lt;/b&gt;: id, session_id, generato_da_ai, data_inizio, data_fine&lt;br&gt;&lt;br&gt;&lt;b&gt;daily_lessons&lt;/b&gt;: id, plan_id, giorno_n, tema, spiegazione, esercizi, test, completata" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacing=10;fillColor=#EDE7F6;strokeColor=#512DA8;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="640" y="1060" width="280" height="270" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="&lt;b&gt;Nota&lt;/b&gt;: Q1–Q2 sono dati del profilo (una volta); Q3–Q6 sono dati della singola sessione, così un utente può avere più sessioni su argomenti diversi." style="shape=note;whiteSpace=wrap;html=1;size=14;align=left;spacing=8;fillColor=#FFF9C4;strokeColor=#FBC02D;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="640" y="400" width="280" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- ===== Frecce flusso ===== -->
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="n1" target="n2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="n2" target="n3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e3" value="No" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="n3" target="q1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e4" value="Sì" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="n3" target="nDash"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;entryX=1;entryY=0.5;" edge="1" parent="1" source="nDash" target="q3">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="740" y="780" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="q1" target="q2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="q2" target="saveA"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="saveA" target="q3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="q3" target="q4"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="q4" target="q5"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="q5" target="q6"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="q6" target="q7"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="q7" target="saveB"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="saveB" target="ai"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="ai" target="savePlan"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e16" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="savePlan" target="notif"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e17" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="notif" target="end"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- ===== Frecce verso Supabase (tratteggiate) ===== -->
+        <mxCell id="d1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#512DA8;exitX=1;exitY=0.5;entryX=0;entryY=0.3;" edge="1" parent="1" source="saveA" target="supa"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="d2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#512DA8;exitX=1;exitY=0.5;entryX=0;entryY=0.6;" edge="1" parent="1" source="saveB" target="supa"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="d3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#512DA8;exitX=1;exitY=0.5;entryX=0;entryY=0.8;" edge="1" parent="1" source="savePlan" target="supa"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="d4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#512DA8;exitX=1;exitY=0.5;entryX=0;entryY=0.1;" edge="1" parent="1" source="n2" target="supa"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
