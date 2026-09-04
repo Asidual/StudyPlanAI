@@ -28,9 +28,9 @@ Make the loop trustworthy before adding surface area.
 
 - Interactive quiz in the CLI: user answers, score is computed and saved per day.
 - Progress model: completion dates, quiz scores, streak.
-- Prompt schema validation (pydantic) and a retry when the model returns malformed JSON.
+- Prompt schema validation (hand-written validators per artifact; pydantic deferred) and a retry when the model returns malformed JSON. **Done** for plan generation (multi-role pipeline, see `docs/superpowers/specs/2026-09-04-multi-agent-plan-generation-design.md`).
 - Basic **adaptation**: if a quiz score is low, the next lesson starts with a short recap of the weak points; if consistently high, the plan can be compressed.
-- Unit tests for parsing, storage and prompt formatting (model mocked).
+- Unit tests for parsing, storage and prompt formatting (model mocked). **Done**.
 - **Exit criterion:** the CLI can be used daily for a month without manual JSON edits.
 
 ### Phase 2 — Multiple sessions and full setup
@@ -76,6 +76,7 @@ Once the loop runs daily for real users.
 - Retrieval over the user's own material (PDFs, notes) to ground lessons.
 - Spaced-repetition review days generated from past quiz mistakes.
 - Model routing: fast MoE model for daily lessons, stronger/slower model (or cloud, opt-in) for plan generation and re-planning.
+- Grounding of plan generation on web sources: an opt-in researcher role exists since Phase 1 (`STUDYPLAN_SEARCH_API_KEY`); extend it with page fetching and the user's own material.
 - Analytics: time to completion, drop-off day, topics with lowest scores.
 - **Exit criterion:** measurable improvement in quiz scores vs. Phase 1 baseline.
 
@@ -89,7 +90,7 @@ delivery/        cli (now), telegram, email, desktop notify, web api
 ui/              web / desktop (Phase 5)
 ```
 
-The demo's `demo.py` will be split along these lines at the start of Phase 1. The prompts stay as versioned text files; every prompt change should be tested against the same 3–day sample plan.
+The demo was split along these lines (under `demo/`) at the start of Phase 1; moving the packages to the repo root is a mechanical follow-up. The prompts stay as versioned text files; every prompt change should be tested against the same 3–day sample plan.
 
 ## Open decisions
 
