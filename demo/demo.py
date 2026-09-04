@@ -40,3 +40,5 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         print("\nInterrupted. If a plan was being built, run  python demo.py create  again to resume "
               "from the last saved step.")
+    except EOFError:
+        sys.exit("No input available (stdin closed). Run the command in a terminal.")
