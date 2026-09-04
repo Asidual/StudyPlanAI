@@ -29,12 +29,25 @@ GOOD_BODY = {"topic": "Algebra", "total_days": 2, "minutes_per_day": 30, "level"
 
 @pytest.fixture
 def client(tmp_path):
-    storage = JsonStorage(tmp_path)
-    app = create_app(CFG, storage, environ={}, runner=JobRunner())
+    storage = JsonStorage(tmp_path / "data")
+    # dist_dir isolated from the real repository: without it the tests would bind to
+    # FrontEnd/dist and change behaviour the moment the frontend build lands there.
+    app = create_app(CFG, storage, environ={}, runner=JobRunner(), dist_dir=tmp_path / "dist")
     with TestClient(app) as c:
         c.storage = storage
         c.runner = app.state.runner
         yield c
+
+
+def _built_ui(tmp_path) -> Path:
+    """A fake `npm run build` output: index.html plus one hashed asset."""
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<html>ui shell</html>", encoding="utf-8")
+    assets = dist / "assets"
+    assets.mkdir()
+    (assets / "app.js").write_text("console.log('hi')", encoding="utf-8")
+    return dist
 
 
 def wait_for(job, state, timeout=3.0):
@@ -90,9 +103,16 @@ def test_post_plan_starts_a_job_that_saves_the_plan(client):
 
 
 def test_post_plan_while_a_job_runs_is_409(client):
+    client.storage.build_store().save("00_inputs", {"status": "in_progress"})
+    client.storage.build_store().save("03_curriculum", {"modules": []})
     release = threading.Event()
     client.runner.start("plan", lambda report: (release.wait(2), {})[-1])
-    assert client.post("/api/plan", json=GOOD_BODY).status_code == 409
+    r = client.post("/api/plan", json=GOOD_BODY)
+    assert r.status_code == 409
+    assert "error" in r.json()
+    # The busy response must not have touched the running build's artifacts.
+    assert client.storage.build_store().status() == "in_progress"
+    assert client.storage.build_store().load("03_curriculum") == {"modules": []}
     release.set()
 
 
@@ -141,6 +161,16 @@ def test_post_lesson_rejects_a_day_outside_the_plan(client):
     assert client.post("/api/lesson/9").status_code == 400
 
 
+def test_get_lesson_rejects_a_day_below_one(client):
+    r = client.get("/api/lesson/-1")
+    assert r.status_code == 400 and "error" in r.json()
+
+
+def test_quiz_rejects_a_day_below_one(client):
+    r = client.post("/api/lesson/-1/quiz", json={"answers": [1]})
+    assert r.status_code == 400 and "error" in r.json()
+
+
 def test_quiz_scores_and_persists(client):
     client.storage.save_plan(PLAN)
     client.storage.save_lesson(1, LESSON)
@@ -182,3 +212,61 @@ def test_job_events_stream_replays_and_ends(client):
     assert '"text":"b"' in text.replace(" ", "")
     assert '"type":"done"' in text.replace(" ", "")
     assert '"text":"a"' not in text.replace(" ", "")
+
+
+def test_job_events_rejects_a_malformed_from(client):
+    job = client.runner.start("plan", lambda report: {})
+    wait_for(job, "done")
+    r = client.get(f"/api/jobs/{job.id}/events?from=abc")
+    assert r.status_code == 400 and "error" in r.json()
+
+
+def test_validation_errors_use_the_same_error_shape(client):
+    r = client.post("/api/plan", json={**GOOD_BODY, "total_days": "two"})
+    assert r.status_code == 400
+    assert "error" in r.json() and isinstance(r.json()["error"], str)
+
+
+def test_bad_day_path_param_uses_the_same_error_shape(client):
+    r = client.get("/api/lesson/abc")
+    assert r.status_code == 400 and "error" in r.json()
+
+
+# --- the built UI ---------------------------------------------------------
+
+def test_no_ui_page_when_dist_is_missing(client):
+    r = client.get("/")
+    assert r.status_code == 200 and "has not been built yet" in r.text
+
+
+def test_ui_serves_index_and_assets_and_falls_back_for_client_routes(tmp_path):
+    dist = _built_ui(tmp_path)
+    storage = JsonStorage(tmp_path / "data")
+    app = create_app(CFG, storage, environ={}, runner=JobRunner(), dist_dir=dist)
+    with TestClient(app) as c:
+        root = c.get("/")
+        assert root.status_code == 200 and "ui shell" in root.text
+
+        asset = c.get("/assets/app.js")
+        assert asset.status_code == 200 and "console.log" in asset.text
+
+        route = c.get("/plan/day/3")
+        assert route.status_code == 200 and "ui shell" in route.text
+
+
+def test_ui_blocks_path_traversal_out_of_dist(tmp_path):
+    dist = _built_ui(tmp_path)
+    secret = tmp_path / "secret.txt"
+    secret.write_text("classified", encoding="utf-8")
+    storage = JsonStorage(tmp_path / "data")
+    app = create_app(CFG, storage, environ={}, runner=JobRunner(), dist_dir=dist)
+    with TestClient(app) as c:
+        # Dotted traversal, plain and percent-encoded (mirrors curl --path-as-is).
+        for target in ("/../secret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt"):
+            r = c.get(target)
+            assert "classified" not in r.text, target
+
+        # A drive-qualified / absolute path must not be able to name a file outside dist either.
+        absolute = str(secret).replace("\\", "/")
+        r = c.get("/" + absolute)
+        assert "classified" not in r.text
