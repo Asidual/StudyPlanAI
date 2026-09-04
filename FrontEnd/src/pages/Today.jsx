@@ -8,6 +8,7 @@ export default function Today() {
   const { state } = useAppState()
   const [plan, setPlan] = useState(null)
   const [error, setError] = useState(null)
+  const [gone, setGone] = useState(false)
 
   useEffect(() => {
     if (!state?.has_plan) return
@@ -18,14 +19,20 @@ export default function Today() {
       })
       .catch((err) => {
         setPlan(null)
-        // A 404 here would mean the plan disappeared after /api/state reported it — treat
-        // any other status as a real error to surface, not a silent empty state.
-        setError(err.status === 404 ? null : err.message)
+        if (err.status === 404) {
+          setGone(true)
+        } else {
+          setError(err.message)
+        }
       })
   }, [state?.has_plan])
 
   if (!state) return null
   if (!state.has_plan) return <Navigate to="/new" replace />
+  // The plan can disappear under us (deleted from another tab) between /api/state reporting
+  // has_plan and this fetch landing — go to /new ourselves rather than waiting on a re-render
+  // we don't control.
+  if (gone) return <Navigate to="/new" replace />
   if (error) return <p className="error">{error}</p>
   if (!plan) return <p className="muted">Carico il piano…</p>
 
