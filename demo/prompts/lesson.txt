@@ -14,7 +14,7 @@ Goal of the day: {goal}
 Prerequisites: {prerequisites}
 
 Write today's lesson. Rules:
-- The explanation must be complete and self-contained, sized for about {explanation_minutes} minutes of reading, written for a {level} learner. Use concrete examples. Use plain text; you may use simple numbered or bulleted lists and inline code, but no markdown headers.
+- The explanation must be complete and self-contained, sized for about {explanation_minutes} minutes of reading, written for a {level} learner. Use concrete examples. Use plain text; you may use simple numbered or bulleted lists and inline code, but no markdown headers. Break the explanation into paragraphs separated by a blank line; if you use a numbered or bulleted list, put each item on its own line rather than running it into the surrounding sentence.
 - Give 3 exercises of increasing difficulty, each with a solution.
 - Give a 4-question multiple-choice quiz with exactly 4 options each and the index (0-3) of the correct option.
 

@@ -163,7 +163,9 @@ export default function Lesson() {
         ))}
       </nav>
 
-      {step === 0 && <Explanation text={lesson.explanation} keyPoints={lesson.key_points} />}
+      {step === 0 && (
+        <Explanation text={lesson.explanation} keyPoints={lesson.key_points} paragraphs={lesson.paragraphs} />
+      )}
       {step === 1 && lesson.exercises.map((ex, i) => <Exercise key={i} index={i} exercise={ex} />)}
       {step === 2 && (
         <>
