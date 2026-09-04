@@ -1,0 +1,163 @@
+"""Tests for delivery.web.service: validation, grading, progress. No model, no network."""
+
+import sys
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import delivery.web.service as service  # noqa: E402
+from storage.json_store import JsonStorage  # noqa: E402
+
+CFG = {"backend": "ollama", "model": "test-model", "language": "Italian"}
+PLAN = {
+    "topic": "Algebra", "total_days": 3, "minutes_per_day": 30, "level": "beginner",
+    "language": "Italian", "model": "test-model", "created": "2026-09-01", "current_day": 1,
+    "summary": "", "days": [{"day": d, "title": f"T{d}", "goal": "g", "prerequisites": "none",
+                             "kind": "study", "module_ids": ["a"]} for d in (1, 2, 3)],
+}
+LESSON = {
+    "day": 1, "title": "T1", "explanation": "Testo", "key_points": ["k"],
+    "exercises": [{"question": "q", "solution": "s"}],
+    "quiz": [{"question": "Q1", "options": ["a", "b", "c", "d"], "answer": 1},
+             {"question": "Q2", "options": ["a", "b", "c", "d"], "answer": 3}],
+}
+
+
+@pytest.fixture
+def storage(tmp_path):
+    s = JsonStorage(tmp_path)
+    s.save_plan(dict(PLAN))
+    s.save_lesson(1, dict(LESSON))
+    return s
+
+
+def test_validate_inputs_accepts_a_good_body_and_takes_language_from_config():
+    inputs = service.validate_inputs(
+        {"topic": "Algebra", "total_days": 3, "minutes_per_day": 30, "level": "beginner"}, CFG)
+    assert inputs.topic == "Algebra" and inputs.total_days == 3
+    assert inputs.language == "Italian"
+
+
+@pytest.mark.parametrize("body", [
+    {"topic": "A", "total_days": 3, "minutes_per_day": 30, "level": "beginner"},
+    {"topic": "Algebra", "total_days": 0, "minutes_per_day": 30, "level": "beginner"},
+    {"topic": "Algebra", "total_days": 61, "minutes_per_day": 30, "level": "beginner"},
+    {"topic": "Algebra", "total_days": 3, "minutes_per_day": 5, "level": "beginner"},
+    {"topic": "Algebra", "total_days": 3, "minutes_per_day": 481, "level": "beginner"},
+    {"topic": "Algebra", "total_days": 3, "minutes_per_day": 30, "level": "expert"},
+])
+def test_validate_inputs_rejects_what_the_cli_rejects(body):
+    with pytest.raises(service.ValidationError):
+        service.validate_inputs(body, CFG)
+
+
+def test_public_lesson_hides_the_answers_until_they_are_given():
+    public = service.public_lesson(LESSON)
+    assert public["answered"] is False
+    assert all("answer" not in q for q in public["quiz"])
+    assert public["exercises"] == LESSON["exercises"]
+
+    answered = service.public_lesson({**LESSON, "answers": [1, 0]})
+    assert answered["answered"] is True
+    assert [q["answer"] for q in answered["quiz"]] == [1, 3]
+    assert answered["answers"] == [1, 0]
+    assert answered["result"] == service.grade_quiz(LESSON, [1, 0])
+
+
+def test_grade_quiz_counts_and_explains_every_question():
+    graded = service.grade_quiz(LESSON, [1, 0])
+    assert graded["score"] == 1 and graded["total"] == 2
+    assert graded["corrections"] == [
+        {"index": 0, "chosen": 1, "correct": 1, "ok": True},
+        {"index": 1, "chosen": 0, "correct": 3, "ok": False},
+    ]
+
+
+def test_grade_quiz_treats_a_skipped_answer_as_wrong():
+    graded = service.grade_quiz(LESSON, [None, 3])
+    assert graded["score"] == 1
+    assert graded["corrections"][0] == {"index": 0, "chosen": None, "correct": 1, "ok": False}
+
+
+def test_grade_quiz_pads_a_short_answer_list():
+    assert service.grade_quiz(LESSON, [])["score"] == 0
+    assert service.grade_quiz(LESSON, [])["corrections"][1]["chosen"] is None
+
+
+def test_submit_quiz_saves_the_answers_and_the_score(storage):
+    result = service.submit_quiz(storage, 1, [1, 3])
+    assert result == {"score": 2, "total": 2, "corrections": [
+        {"index": 0, "chosen": 1, "correct": 1, "ok": True},
+        {"index": 1, "chosen": 3, "correct": 3, "ok": True}]}
+    assert storage.load_lesson(1)["answers"] == [1, 3]
+    assert storage.load_plan()["progress"]["1"] == {"score": 2, "total": 2}
+
+
+def test_submit_quiz_overwrites_a_previous_attempt(storage):
+    service.submit_quiz(storage, 1, [0, 0])
+    service.submit_quiz(storage, 1, [1, 3])
+    assert storage.load_plan()["progress"]["1"]["score"] == 2
+    assert storage.load_lesson(1)["answers"] == [1, 3]
+
+
+def test_submit_quiz_without_a_lesson_is_an_error(storage):
+    with pytest.raises(service.ValidationError):
+        service.submit_quiz(storage, 2, [0])
+
+
+def test_complete_day_advances_and_records_the_date(storage):
+    plan = service.complete_day(storage, 1, today=date(2026, 9, 4))
+    assert plan["current_day"] == 2
+    assert plan["progress"]["1"]["completed_on"] == "2026-09-04"
+    assert storage.load_plan()["current_day"] == 2
+
+
+def test_complete_day_is_idempotent(storage):
+    service.complete_day(storage, 1, today=date(2026, 9, 4))
+    plan = service.complete_day(storage, 1, today=date(2026, 9, 5))
+    assert plan["current_day"] == 2
+    assert plan["progress"]["1"]["completed_on"] == "2026-09-04"
+
+
+def test_complete_day_rejects_a_day_outside_the_plan(storage):
+    with pytest.raises(service.ValidationError):
+        service.complete_day(storage, 9, today=date(2026, 9, 4))
+
+
+def test_streak_counts_consecutive_days_up_to_today():
+    plan = {**PLAN, "progress": {"1": {"completed_on": "2026-09-02"},
+                                 "2": {"completed_on": "2026-09-03"}}}
+    assert service.streak(plan, date(2026, 9, 3)) == 2
+    assert service.streak(plan, date(2026, 9, 4)) == 2   # yesterday still counts
+    assert service.streak(plan, date(2026, 9, 5)) == 0   # the chain is broken
+    assert service.streak({**PLAN, "progress": {}}, date(2026, 9, 5)) == 0
+
+
+def test_plan_summary_reports_what_the_home_screen_needs():
+    plan = {**PLAN, "current_day": 3, "progress": {"1": {"completed_on": "2026-09-03", "score": 2, "total": 2},
+                                                   "2": {"completed_on": "2026-09-04"}}}
+    assert service.plan_summary(plan, date(2026, 9, 4)) == {
+        "topic": "Algebra", "current_day": 3, "total_days": 3, "completed": 2, "streak": 2}
+
+
+def test_app_state_without_a_plan(tmp_path):
+    state = service.app_state(CFG, JsonStorage(tmp_path), {}, runner=None)
+    assert state["has_plan"] is False
+    assert state["interrupted_build"] is None
+    assert state["plan_summary"] is None
+    assert state["config"] == {"model": "test-model", "backend": "ollama",
+                               "language": "Italian", "search_enabled": False}
+
+
+def test_app_state_reports_an_interrupted_build_and_never_the_api_key(tmp_path):
+    storage = JsonStorage(tmp_path)
+    storage.build_store().save("00_inputs", {
+        "topic": "Algebra", "total_days": 3, "minutes_per_day": 30,
+        "level": "beginner", "language": "Italian", "status": "in_progress"})
+    state = service.app_state(CFG, storage, {service.ENV_KEY: "secret"}, runner=None)
+    assert state["interrupted_build"] == {"topic": "Algebra", "total_days": 3,
+                                          "minutes_per_day": 30, "level": "beginner"}
+    assert state["config"]["search_enabled"] is True
+    assert "secret" not in str(state)
