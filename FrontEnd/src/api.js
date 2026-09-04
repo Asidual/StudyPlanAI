@@ -49,8 +49,13 @@ export function subscribeJob(id, from, { onEvent, onEnd }) {
     }
   }
   source.onerror = () => {
+    // A transport failure (dev-server restart, network blip), not a server-reported job outcome.
+    // In the normal case a terminal `done` or `error` event arrives first and closes the source via
+    // onmessage above, so this never fires; when it does, the caller must not be left hanging.
+    // Tagged distinctly from the server's own `error` events so a caller can retry the connection
+    // instead of treating a dropped stream as a failed job.
     source.close()
-    onEnd({ type: 'error', text: 'Connessione al server interrotta. Riprova.' })
+    onEnd({ type: 'transport-error', text: 'Connessione al server interrotta.' })
   }
   return () => source.close()
 }

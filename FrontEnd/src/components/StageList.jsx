@@ -10,12 +10,26 @@ const STAGES = [
 ]
 
 export default function StageList({ artifacts }) {
-  const firstTodo = STAGES.findIndex(([name]) => !artifacts.includes(name))
+  // The researcher stages (01_queries, 02_sources) never appear when web search is off, and
+  // 06_repair never appears when the reviewer found nothing to fix — a missing artifact only
+  // means "pending" if nothing later has already landed; otherwise it was skipped.
+  let lastPresent = -1
+  STAGES.forEach(([name], i) => { if (artifacts.includes(name)) lastPresent = i })
+
   return (
     <ol className="stages">
       {STAGES.map(([name, label], i) => {
-        const status = artifacts.includes(name) ? 'done' : i === firstTodo ? 'active' : 'todo'
-        return <li key={name} className={status}>{label}</li>
+        const present = artifacts.includes(name)
+        let status
+        if (present) status = 'done'
+        else if (i < lastPresent) status = 'skipped'
+        else if (i === lastPresent + 1) status = 'active'
+        else status = 'todo'
+        return (
+          <li key={name} className={status}>
+            {status === 'skipped' ? `${label} — saltata` : label}
+          </li>
+        )
       })}
     </ol>
   )

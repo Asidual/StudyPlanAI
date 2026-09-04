@@ -29,7 +29,15 @@ export default function NewPlan() {
           jobId={jobId}
           kind="plan"
           onDone={async () => { await refresh(); navigate('/') }}
-          onError={(message) => { setError(message); setJobId(null) }}
+          onError={(message) => {
+            // The build stopped, but its artifacts are still on disk and resumable — refresh so
+            // `state.interrupted_build` picks it up and the resume card (which already renders
+            // `error` and offers Riprendi) takes over instead of an empty new-plan form.
+            setError(message)
+            setJobId(null)
+            setSkipResume(false)
+            refresh()
+          }}
         />
       </>
     )
@@ -52,8 +60,15 @@ export default function NewPlan() {
 
   function submit(e) {
     e.preventDefault()
+    // Trim before validating: the server strips the topic before checking its length, so a value
+    // that is only whitespace-padded to 3 characters must not slip past the client-side check.
+    const topic = form.topic.trim()
+    if (topic.length <= 2) {
+      setError('Il titolo deve avere più di 2 caratteri.')
+      return
+    }
     start(createPlan({
-      topic: form.topic,
+      topic,
       total_days: Number(form.total_days),
       minutes_per_day: Number(form.minutes_per_day),
       level: form.level,
