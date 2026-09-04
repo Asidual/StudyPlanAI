@@ -93,6 +93,13 @@ def create_app(cfg: dict, storage, environ: Mapping | None = None,
 
     @app.delete("/api/plan", status_code=204)
     def delete_plan():
+        # Same guard as POST /api/plan's `_start`: a running job owns the build store, and
+        # wiping it out from under one destroys the resume artifacts the whole design depends
+        # on. It would also let a still-running job's later `storage.save_plan(plan)` silently
+        # recreate the very plan this call just deleted.
+        job = app.state.runner.current()
+        if job is not None:
+            return _error(409, f"a {job.kind} job is already running")
         storage.delete_plan()
         storage.clear_lessons()
         storage.build_store().wipe()

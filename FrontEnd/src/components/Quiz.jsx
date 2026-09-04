@@ -1,13 +1,5 @@
 import { useRef, useState } from 'react'
-
-// Same status -> Italian-message mapping as Lesson.jsx. Kept local rather than shared to stay
-// inside this fix round's file list.
-function friendlyError(e) {
-  if (e.status === 0) return e.message // already Italian, from api.js
-  if (e.status === 409) return "C'è già una generazione in corso."
-  if (e.status === 400) return 'Richiesta non valida per questo giorno.'
-  return 'Si è verificato un errore imprevisto. Riprova.'
-}
+import { friendlyError } from '../errors.js'
 
 export default function Quiz({ questions, initialAnswers, initialResult, onSubmit }) {
   const [answers, setAnswers] = useState(initialAnswers || questions.map(() => null))

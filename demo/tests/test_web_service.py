@@ -3,6 +3,7 @@
 import sys
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -167,6 +168,16 @@ def test_submit_quiz_without_a_lesson_is_an_error(storage):
         service.submit_quiz(storage, 2, [0])
 
 
+@pytest.mark.parametrize("answers", [[], [1], [1, 3, 0]])
+def test_submit_quiz_rejects_an_answers_list_of_the_wrong_length(storage, answers):
+    # LESSON has exactly two questions.
+    with pytest.raises(service.ValidationError):
+        service.submit_quiz(storage, 1, answers)
+    # Nothing was written: a rejected submission must not grade, save or record anything.
+    assert "answers" not in storage.load_lesson(1)
+    assert not (storage.load_plan().get("progress") or {})
+
+
 def test_complete_day_advances_and_records_the_date(storage):
     plan = service.complete_day(storage, 1, today=date(2026, 9, 4))
     assert plan["current_day"] == 2
@@ -185,6 +196,36 @@ def test_complete_day_is_idempotent(storage):
 def test_complete_day_rejects_a_day_outside_the_plan(storage, day):
     with pytest.raises(service.ValidationError):
         service.complete_day(storage, day, today=date(2026, 9, 4))
+
+
+def test_complete_day_rejects_an_unusable_plan_file(storage):
+    storage.save_plan({})  # a dict, but not shaped like a plan
+    with pytest.raises(service.ValidationError):
+        service.complete_day(storage, 1, today=date(2026, 9, 4))
+
+
+def test_complete_day_tolerates_a_plan_missing_current_day(storage):
+    plan = storage.load_plan()
+    del plan["current_day"]
+    storage.save_plan(plan)
+    result = service.complete_day(storage, 1, today=date(2026, 9, 4))
+    assert result["current_day"] == 2  # missing current_day defaults to 1, so day 1 still advances
+    assert result["progress"]["1"]["completed_on"] == "2026-09-04"
+
+
+def test_complete_day_tolerates_the_plan_file_disappearing_mid_call(storage):
+    # record_progress returns None when the plan is gone by the time it re-reads the file
+    # (e.g. deleted from another tab between the two reads inside complete_day).
+    with patch.object(service, "usable_plan", return_value=dict(PLAN)):
+        with patch.object(storage, "record_progress", return_value=None):
+            with pytest.raises(service.ValidationError):
+                service.complete_day(storage, 1, today=date(2026, 9, 4))
+
+
+def test_usable_plan_rejects_a_days_list_shorter_than_total_days(tmp_path):
+    s = JsonStorage(tmp_path)
+    s.save_plan({**PLAN, "total_days": 3, "days": PLAN["days"][:1]})
+    assert service.usable_plan(s) is None
 
 
 def test_streak_counts_consecutive_days_up_to_today():

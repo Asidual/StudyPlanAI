@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { getPlan } from '../api.js'
 import { useAppState } from '../state.jsx'
+import { friendlyError } from '../errors.js'
 import ProgressBar from '../components/ProgressBar.jsx'
 
 export default function Today() {
@@ -22,7 +23,7 @@ export default function Today() {
         if (err.status === 404) {
           setGone(true)
         } else {
-          setError(err.message)
+          setError(friendlyError(err))
         }
       })
   }, [state?.has_plan])

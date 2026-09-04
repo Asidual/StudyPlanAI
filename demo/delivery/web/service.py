@@ -60,6 +60,8 @@ def usable_plan(storage) -> dict | None:
     plan = storage.load_plan()
     if plan is None or not isinstance(plan.get("total_days"), int) or not isinstance(plan.get("days"), list):
         return None
+    if len(plan["days"]) < plan["total_days"]:
+        return None
     return plan
 
 
@@ -245,6 +247,13 @@ def submit_quiz(storage, day: int, answers: list) -> dict:
     lesson = storage.load_lesson(day)
     if lesson is None:
         raise ValidationError(f"day {day} has no lesson yet")
+    expected = len(lesson.get("quiz", []))
+    if len(answers) != expected:
+        # Stripping the correct options out of GET /api/lesson is what makes the quiz a quiz: a
+        # short or padded answers list must not be accepted as a real attempt, or one curl call
+        # (an empty body defaults to `answers: []`) grades every question wrong, marks the day
+        # answered, and the next GET hands back every correct index for free.
+        raise ValidationError(f"answers must have exactly {expected} entries, got {len(answers)}")
     result = grade_quiz(lesson, answers)
     storage.save_answers(day, list(answers))
     storage.record_progress(day, {"score": result["score"], "total": result["total"]})
@@ -266,7 +275,12 @@ def complete_day(storage, day: int, today: date | None = None) -> dict:
         raise ValidationError(f"day must be between 1 and {plan['total_days']}")
     already = (plan.get("progress") or {}).get(str(day), {}).get("completed_on")
     plan = storage.record_progress(day, {"completed_on": already or today.isoformat()})
-    if plan["current_day"] == day:
+    if plan is None:
+        # The plan file vanished between the usable_plan() read above and record_progress()'s
+        # own read (e.g. deleted from another tab mid-call). Same "no plan" outcome as if it had
+        # never loaded in the first place, not a crash.
+        raise ValidationError("no plan")
+    if plan.get("current_day", 1) == day:
         plan["current_day"] = day + 1
         storage.save_plan(plan)
     return plan

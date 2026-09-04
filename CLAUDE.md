@@ -11,7 +11,7 @@ StudyPlanAI is an AI tutor that builds a day-by-day study plan for a topic and d
 We are validating the core loop with the smallest possible surface. Do not build beyond it unless asked.
 
 **In scope**
-- CLI in `demo/demo.py` (entry point) with four commands: `create`, `today`, `status`, `reset`. The code lives in `demo/core/` (pipeline, roles, prompts — pure logic), `demo/backends/` (Ollama/LM Studio model client, Tavily search client), `demo/storage/` (JSON files) and `demo/delivery/cli.py`.
+- CLI in `demo/demo.py` (entry point) with five commands: `create`, `today`, `status`, `reset`, `web`. The code lives in `demo/core/` (pipeline, roles, prompts — pure logic), `demo/backends/` (Ollama/LM Studio model client, Tavily search client), `demo/storage/` (JSON files) and `demo/delivery/cli.py`.
 - Browser interface: a React + Vite SPA in `FrontEnd/` over a FastAPI adapter in `demo/delivery/web/`
   (`python demo.py web`). It drives the same four inputs, shows build progress over SSE, delivers the
   daily lesson and grades the quiz. Design: `docs/superpowers/specs/2026-09-04-web-frontend-design.md`.

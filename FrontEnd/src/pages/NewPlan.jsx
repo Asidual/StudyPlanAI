@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPlan, resumePlan } from '../api.js'
 import { useAppState } from '../state.jsx'
+import { friendlyError } from '../errors.js'
 import JobProgress from '../components/JobProgress.jsx'
 
 const LEVELS = [['beginner', 'principiante'], ['intermediate', 'intermedio'], ['advanced', 'avanzato']]
@@ -18,7 +19,7 @@ export default function NewPlan() {
   const config = state.config
 
   const start = (promise) => promise.then((r) => { setError(null); setJobId(r.job_id) })
-                                    .catch((e) => setError(e.message))
+                                    .catch((e) => setError(friendlyError(e)))
 
   if (jobId) {
     return (

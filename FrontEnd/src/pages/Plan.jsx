@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getPlan } from '../api.js'
+import { friendlyError } from '../errors.js'
 
 export default function Plan() {
   const [plan, setPlan] = useState(null)
@@ -16,7 +17,7 @@ export default function Plan() {
       .catch((err) => {
         setPlan(null)
         // 404 means there simply is no plan yet — that's the empty state, not an error.
-        setError(err.status === 404 ? null : err.message)
+        setError(err.status === 404 ? null : friendlyError(err))
       })
       .finally(() => setLoading(false))
   }, [])

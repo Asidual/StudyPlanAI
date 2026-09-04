@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { completeDay, generateLesson, getLesson, getPlan, getState, submitQuiz } from '../api.js'
 import { useAppState } from '../state.jsx'
+import { friendlyError } from '../errors.js'
 import Explanation from '../components/Explanation.jsx'
 import Exercise from '../components/Exercise.jsx'
 import JobProgress from '../components/JobProgress.jsx'
@@ -22,15 +23,6 @@ function normalizeLesson(l) {
   }
 }
 
-// Maps a server ApiError to a message an Italian reader can act on. Status 0 (fetch itself
-// failed) already carries an Italian message from api.js, so it passes through unchanged.
-function friendlyError(e) {
-  if (e.status === 0) return e.message
-  if (e.status === 409) return "C'è già una generazione in corso."
-  if (e.status === 400) return 'Giorno non valido per questo piano.'
-  return 'Si è verificato un errore imprevisto. Riprova.'
-}
-
 export default function Lesson() {
   const day = Number(useParams().day)
   const { refresh } = useAppState()
@@ -40,6 +32,10 @@ export default function Lesson() {
   const [job, setJob] = useState(null) // { id, day } - the day this job was started for
   const [error, setError] = useState(null)
   const [step, setStep] = useState(0)
+  // The just-submitted quiz attempt for this day, kept alive here (not inside Quiz) so stepping
+  // away to re-read the explanation and back to the quiz still shows it corrected and locked,
+  // even though `lesson.answered` only catches up once `load()` re-fetches from the server.
+  const [quizAttempt, setQuizAttempt] = useState(null) // { answers, result }
 
   // Tracks the day actually on screen so callbacks created for an earlier day (see onDone/onError
   // below) can tell they are stale once the user has navigated on, instead of writing their result
@@ -108,7 +104,7 @@ export default function Lesson() {
   useEffect(() => {
     let cancelled = false
     const isCurrent = () => !cancelled
-    setLesson(null); setStep(0); setError(null); setJob(null); setPlan(null)
+    setLesson(null); setStep(0); setError(null); setJob(null); setPlan(null); setQuizAttempt(null)
     load(isCurrent)
     loadPlan(isCurrent)
     return () => { cancelled = true }
@@ -138,7 +134,7 @@ export default function Lesson() {
   }
   if (!lesson) return <p className="muted">Preparo la lezione…</p>
 
-  const answered = lesson.answered
+  const answered = lesson.answered || Boolean(quizAttempt)
   const alreadyCompleted = Boolean(plan?.progress?.[String(day)]?.completed_on)
 
   async function markComplete() {
@@ -149,6 +145,15 @@ export default function Lesson() {
     } catch (e) {
       setError(friendlyError(e))
     }
+  }
+
+  // Submitting grades on the server and records progress there; `quizAttempt` only mirrors that
+  // result locally so re-visiting step 2 after stepping away keeps it corrected and locked
+  // without waiting on a re-fetch of the lesson.
+  async function handleQuizSubmit(answers) {
+    const result = await submitQuiz(day, answers)
+    setQuizAttempt({ answers, result })
+    return result
   }
 
   return (
@@ -171,9 +176,9 @@ export default function Lesson() {
         <>
           <Quiz
             questions={lesson.quiz}
-            initialAnswers={answered ? lesson.answers : null}
-            initialResult={answered ? lesson.result : null}
-            onSubmit={(answers) => submitQuiz(day, answers)}
+            initialAnswers={quizAttempt ? quizAttempt.answers : (answered ? lesson.answers : null)}
+            initialResult={quizAttempt ? quizAttempt.result : (answered ? lesson.result : null)}
+            onSubmit={handleQuizSubmit}
           />
           {!alreadyCompleted && (
             <button className="primary complete" onClick={markComplete}>

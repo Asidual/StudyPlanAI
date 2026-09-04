@@ -94,6 +94,24 @@ def test_delete_plan_clears_everything(client):
     assert client.storage.build_store().status() is None
 
 
+def test_delete_plan_while_a_job_runs_is_409(client):
+    client.storage.save_plan(PLAN)
+    client.storage.save_lesson(1, LESSON)
+    client.storage.build_store().save("00_inputs", {"status": "in_progress"})
+    client.storage.build_store().save("03_curriculum", {"modules": []})
+    release = threading.Event()
+    client.runner.start("plan", lambda report: (release.wait(2), {})[-1])
+    r = client.delete("/api/plan")
+    assert r.status_code == 409
+    assert "error" in r.json()
+    # The plan and the running build's artifacts must survive a refused delete.
+    assert client.storage.load_plan()["topic"] == "Algebra"
+    assert client.storage.load_lesson(1) is not None
+    assert client.storage.build_store().status() == "in_progress"
+    assert client.storage.build_store().load("03_curriculum") == {"modules": []}
+    release.set()
+
+
 @pytest.mark.parametrize("bad", [
     {**GOOD_BODY, "topic": "x"}, {**GOOD_BODY, "total_days": 0},
     {**GOOD_BODY, "minutes_per_day": 1}, {**GOOD_BODY, "level": "expert"}])
@@ -191,11 +209,29 @@ def test_quiz_scores_and_persists(client):
     assert client.storage.load_plan()["progress"]["1"]["score"] == 1
 
 
+@pytest.mark.parametrize("answers", [[], [1, 0]])
+def test_quiz_rejects_an_answers_list_of_the_wrong_length(client, answers):
+    client.storage.save_plan(PLAN)
+    client.storage.save_lesson(1, LESSON)  # LESSON has exactly one question
+    r = client.post("/api/lesson/1/quiz", json={"answers": answers})
+    assert r.status_code == 400 and "error" in r.json()
+    # Nothing was graded or recorded: the lesson stays unanswered.
+    assert client.get("/api/lesson/1").json()["answered"] is False
+    assert client.storage.load_plan().get("progress") in (None, {})
+
+
 def test_complete_advances_the_day(client):
     client.storage.save_plan(PLAN)
     plan = client.post("/api/day/1/complete").json()
     assert plan["current_day"] == 2
     assert client.post("/api/day/9/complete").status_code == 400
+
+
+def test_complete_rejects_an_unusable_plan_file(client):
+    # {} is a dict but not shaped like a plan (see test_an_unusable_plan_file_reads_as_no_plan_everywhere).
+    client.storage.save_plan({})
+    r = client.post("/api/day/1/complete")
+    assert r.status_code == 400 and "error" in r.json()
 
 
 def test_job_snapshot_lists_the_artifacts_on_disk(client):
