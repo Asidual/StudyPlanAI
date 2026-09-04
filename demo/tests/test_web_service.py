@@ -53,6 +53,16 @@ def test_validate_inputs_rejects_what_the_cli_rejects(body):
         service.validate_inputs(body, CFG)
 
 
+@pytest.mark.parametrize("raw, normalised", [
+    ("Beginner", "beginner"),
+    (" INTERMEDIATE ", "intermediate"),
+])
+def test_validate_inputs_accepts_and_normalises_level_like_the_cli(raw, normalised):
+    inputs = service.validate_inputs(
+        {"topic": "Algebra", "total_days": 3, "minutes_per_day": 30, "level": raw}, CFG)
+    assert inputs.level == normalised
+
+
 def test_public_lesson_hides_the_answers_until_they_are_given():
     public = service.public_lesson(LESSON)
     assert public["answered"] is False
@@ -121,9 +131,10 @@ def test_complete_day_is_idempotent(storage):
     assert plan["progress"]["1"]["completed_on"] == "2026-09-04"
 
 
-def test_complete_day_rejects_a_day_outside_the_plan(storage):
+@pytest.mark.parametrize("day", [9, 0, -1])
+def test_complete_day_rejects_a_day_outside_the_plan(storage, day):
     with pytest.raises(service.ValidationError):
-        service.complete_day(storage, 9, today=date(2026, 9, 4))
+        service.complete_day(storage, day, today=date(2026, 9, 4))
 
 
 def test_streak_counts_consecutive_days_up_to_today():
@@ -133,6 +144,15 @@ def test_streak_counts_consecutive_days_up_to_today():
     assert service.streak(plan, date(2026, 9, 4)) == 2   # yesterday still counts
     assert service.streak(plan, date(2026, 9, 5)) == 0   # the chain is broken
     assert service.streak({**PLAN, "progress": {}}, date(2026, 9, 5)) == 0
+
+
+def test_streak_ignores_an_unparseable_date_and_collapses_a_duplicate_one():
+    plan = {**PLAN, "progress": {
+        "1": {"completed_on": "not-a-date"},
+        "2": {"completed_on": "2026-09-03"},
+        "3": {"completed_on": "2026-09-03"},  # same date recorded for a different day
+    }}
+    assert service.streak(plan, date(2026, 9, 3)) == 1
 
 
 def test_plan_summary_reports_what_the_home_screen_needs():

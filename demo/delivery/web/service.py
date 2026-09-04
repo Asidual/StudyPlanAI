@@ -33,6 +33,7 @@ def validate_inputs(body: dict, cfg: dict) -> PlanInputs:
     if not isinstance(topic, str) or len(topic.strip()) <= 2:
         raise ValidationError("topic must be longer than 2 characters")
     level = body.get("level")
+    level = level.strip().lower() if isinstance(level, str) else level
     if level not in LEVELS:
         raise ValidationError(f"level must be one of {', '.join(LEVELS)}")
     return PlanInputs(
@@ -195,7 +196,12 @@ def submit_quiz(storage, day: int, answers: list) -> dict:
 
 
 def complete_day(storage, day: int, today: date | None = None) -> dict:
-    """Record the completion date and, if this is the current day, move to the next one."""
+    """Record the completion date and, if this is the current day, move to the next one.
+
+    Recording is unconditional: any day in range gets a completed_on stamp, even one ahead of
+    current_day. Only current_day itself advances, since only that call can be a real "I finished
+    today's lesson" signal; the browser never has a way to trigger the day-ahead case.
+    """
     today = today or date.today()
     plan = storage.load_plan()
     if plan is None:
