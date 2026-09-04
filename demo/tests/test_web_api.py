@@ -74,6 +74,16 @@ def test_plan_is_404_until_there_is_one(client):
     assert client.get("/api/plan").json()["topic"] == "Algebra"
 
 
+def test_an_unusable_plan_file_reads_as_no_plan_everywhere(client):
+    # A truncated or hand-edited plan.json: a dict, but not shaped like a plan. All three
+    # routes that load the plan must agree it means "no plan yet", not a 200, a 500, or a
+    # has_plan: true with a null summary.
+    client.storage.save_plan({})
+    assert client.get("/api/plan").status_code == 404
+    assert client.post("/api/lesson/1").status_code == 404
+    assert client.get("/api/state").json()["has_plan"] is False
+
+
 def test_delete_plan_clears_everything(client):
     client.storage.save_plan(PLAN)
     client.storage.save_lesson(1, LESSON)
@@ -167,8 +177,10 @@ def test_get_lesson_rejects_a_day_below_one(client):
 
 
 def test_quiz_rejects_a_day_below_one(client):
+    # Assert the range message specifically: submit_quiz's own "no lesson yet" message would
+    # also produce a 400 here, so this pins the range check itself, not just any 400.
     r = client.post("/api/lesson/-1/quiz", json={"answers": [1]})
-    assert r.status_code == 400 and "error" in r.json()
+    assert r.status_code == 400 and r.json() == {"error": "day must be at least 1"}
 
 
 def test_quiz_scores_and_persists(client):
@@ -252,6 +264,19 @@ def test_ui_serves_index_and_assets_and_falls_back_for_client_routes(tmp_path):
 
         route = c.get("/plan/day/3")
         assert route.status_code == 200 and "ui shell" in route.text
+
+
+def test_ui_returns_a_clean_404_for_an_unknown_api_route(tmp_path):
+    # Without this, the SPA catch-all hands an unmatched /api/* path index.html with a 200,
+    # which the frontend's response.ok check would treat as success.
+    dist = _built_ui(tmp_path)
+    storage = JsonStorage(tmp_path / "data")
+    app = create_app(CFG, storage, environ={}, runner=JobRunner(), dist_dir=dist)
+    with TestClient(app) as c:
+        r = c.get("/api/nonexistent")
+        assert r.status_code == 404
+        assert r.json() == {"error": "no such route: /api/nonexistent"}
+        assert "ui shell" not in r.text
 
 
 def test_ui_blocks_path_traversal_out_of_dist(tmp_path):

@@ -77,7 +77,7 @@ def create_app(cfg: dict, storage, environ: Mapping | None = None,
                            allow_headers=["*"])
 
     def plan_or_error():
-        plan = storage.load_plan()
+        plan = service.usable_plan(storage)
         return plan, (None if plan is not None else _error(404, "no plan yet"))
 
     # --- state and plan ---
@@ -215,6 +215,11 @@ def create_app(cfg: dict, storage, environ: Mapping | None = None,
             candidate = _safe_static(dist_root, full_path)
             if candidate is not None:
                 return FileResponse(candidate)
+            if full_path.startswith("api/"):
+                # A mistyped or removed API route must fail loudly: silently handing the
+                # browser an HTML document instead of JSON turns "404" into a confusing "{}"
+                # after response.json() fails inside the frontend's error handling.
+                return _error(404, f"no such route: /{full_path}")
             return FileResponse(dist_dir / "index.html")
     else:
         @app.get("/")

@@ -47,6 +47,21 @@ def validate_inputs(body: dict, cfg: dict) -> PlanInputs:
 
 # --- state ------------------------------------------------------------------
 
+def usable_plan(storage) -> dict | None:
+    """The saved plan, or None if there is none, or the file is not shaped like one.
+
+    `JsonStorage.load_plan()` only guarantees a dict came back, not that it has the fields a
+    plan is expected to have: a truncated or hand-edited `plan.json` (`{}` is the simplest case)
+    reads as a dict. Every caller that reaches into a plan's fields must go through this, so a
+    file that is not a usable plan means "no plan yet" everywhere, not 200 in one route,
+    `has_plan: true` in another, and a 500 in a third.
+    """
+    plan = storage.load_plan()
+    if plan is None or not isinstance(plan.get("total_days"), int) or not isinstance(plan.get("days"), list):
+        return None
+    return plan
+
+
 def _completed_dates(plan: dict) -> list[date]:
     out = []
     for entry in (plan.get("progress") or {}).values():
@@ -89,7 +104,7 @@ def plan_summary(plan: dict, today: date) -> dict:
 def app_state(cfg: dict, storage, environ, runner, today: date | None = None) -> dict:
     """Everything the app needs on load: is there a plan, a running job, an interrupted build."""
     today = today or date.today()
-    plan = storage.load_plan()
+    plan = usable_plan(storage)
     store = storage.build_store()
     interrupted = None
     if store.status() == "in_progress":
@@ -203,7 +218,7 @@ def complete_day(storage, day: int, today: date | None = None) -> dict:
     today's lesson" signal; the browser never has a way to trigger the day-ahead case.
     """
     today = today or date.today()
-    plan = storage.load_plan()
+    plan = usable_plan(storage)
     if plan is None:
         raise ValidationError("no plan")
     if not 1 <= day <= plan["total_days"]:
