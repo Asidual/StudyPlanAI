@@ -7,6 +7,7 @@ Commands:
   today    Generate (or show) today's lesson; optionally mark it as done.
   status   Show plan progress.
   reset    Delete the current plan and lessons.
+  web      Serve the browser interface on http://127.0.0.1:8000.
 
 Backends: Ollama (default) or LM Studio, both local. See config.json.
 The implementation lives in core/, backends/, storage/ and delivery/.

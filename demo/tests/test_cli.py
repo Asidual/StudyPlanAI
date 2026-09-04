@@ -168,3 +168,22 @@ def test_reset_also_wipes_build_artifacts(storage):
         cli.cmd_reset(CFG, storage)
     assert storage.build_store().status() is None
     assert not storage.build_dir.exists()
+
+
+def test_web_command_is_registered():
+    assert cli.COMMANDS["web"] is cli.cmd_web
+
+
+def test_web_serves_the_app_on_localhost(storage):
+    with patch("uvicorn.run") as run, patch("webbrowser.open") as browser:
+        cli.cmd_web(CFG, storage, port=8123)
+    run.assert_called_once()
+    assert run.call_args.kwargs["host"] == "127.0.0.1"
+    assert run.call_args.kwargs["port"] == 8123
+    browser.assert_called_once_with("http://127.0.0.1:8123")
+
+
+def test_web_can_skip_the_browser(storage):
+    with patch("uvicorn.run"), patch("webbrowser.open") as browser:
+        cli.cmd_web(CFG, storage, open_browser=False)
+    browser.assert_not_called()

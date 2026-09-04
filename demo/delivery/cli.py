@@ -5,6 +5,7 @@ Commands:
   today    Generate (or show) today's lesson; optionally mark it as done.
   status   Show plan progress.
   reset    Delete the current plan and lessons.
+  web      Serve the browser interface on http://127.0.0.1:8000.
 """
 
 import argparse
@@ -220,6 +221,26 @@ def cmd_reset(cfg: dict, storage: JsonStorage) -> None:
     print("Done.")
 
 
+def cmd_web(cfg: dict, storage: JsonStorage, *, host: str = "127.0.0.1", port: int = 8000,
+            open_browser: bool = True) -> None:
+    """Serve the API and the built SPA from one process.
+
+    fastapi and uvicorn are imported here, not at module level, so the four original commands
+    keep working on an install that only has requests.
+    """
+    import webbrowser
+
+    import uvicorn
+
+    from delivery.web.app import create_app
+
+    url = f"http://{host}:{port}"
+    print(f"StudyPlanAI is at {url}   (Ctrl+C to stop)")
+    if open_browser:
+        webbrowser.open(url)
+    uvicorn.run(create_app(cfg, storage), host=host, port=port, log_level="warning")
+
+
 # ---------------------------------------------------------------------------
 
 COMMANDS = {
@@ -227,6 +248,7 @@ COMMANDS = {
     "today": cmd_today,
     "status": cmd_status,
     "reset": cmd_reset,
+    "web": cmd_web,
 }
 
 
