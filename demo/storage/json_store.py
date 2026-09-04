@@ -105,6 +105,20 @@ class JsonStorage:
     def save_plan(self, plan: dict) -> None:
         _write_json(self.plan_file, plan)
 
+    def record_progress(self, day: int, entry: dict) -> dict | None:
+        """Merge `entry` into plan['progress'][str(day)] and save. None when there is no plan.
+
+        Additive: a plan written before this field existed simply gains it on first use, and the
+        CLI, which never reads it, keeps working.
+        """
+        plan = self.load_plan()
+        if plan is None:
+            return None
+        progress = plan.setdefault("progress", {})
+        progress[str(day)] = {**progress.get(str(day), {}), **entry}
+        self.save_plan(plan)
+        return plan
+
     def delete_plan(self) -> None:
         if self.plan_file.exists():
             self.plan_file.unlink()
@@ -118,6 +132,14 @@ class JsonStorage:
 
     def save_lesson(self, day: int, lesson: dict) -> None:
         _write_json(self.lesson_path(day), lesson)
+
+    def save_answers(self, day: int, answers: list) -> None:
+        """Store the chosen option indices on the lesson they answer. No-op if it is not there."""
+        lesson = self.load_lesson(day)
+        if lesson is None:
+            return
+        lesson["answers"] = answers
+        self.save_lesson(day, lesson)
 
     def clear_lessons(self) -> None:
         if self.lessons_dir.exists():

@@ -94,6 +94,26 @@ def test_json_storage_build_store_lives_under_data_dir(tmp_path):
     assert s.build_store().path("00_inputs") == tmp_path / "plan_build" / "00_inputs.json"
 
 
+def test_record_progress_creates_and_merges_the_entry(tmp_path):
+    s = JsonStorage(tmp_path)
+    assert s.record_progress(1, {"score": 3}) is None  # no plan yet
+    s.save_plan(PLAN)
+    plan = s.record_progress(1, {"score": 3, "total": 4})
+    assert plan["progress"] == {"1": {"score": 3, "total": 4}}
+    plan = s.record_progress(1, {"completed_on": "2026-09-04"})
+    assert plan["progress"]["1"] == {"score": 3, "total": 4, "completed_on": "2026-09-04"}
+    assert s.load_plan()["progress"]["1"]["score"] == 3
+    assert "progress" not in PLAN  # the module-level fixture was not mutated
+
+
+def test_save_answers_writes_into_the_lesson_file(tmp_path):
+    s = JsonStorage(tmp_path)
+    s.save_answers(1, [0, 1])  # no lesson yet, no error
+    s.save_lesson(1, {"day": 1, "quiz": []})
+    s.save_answers(1, [0, 1, None])
+    assert s.load_lesson(1)["answers"] == [0, 1, None]
+
+
 def test_load_config_copies_example_when_missing(tmp_path, capsys):
     example = tmp_path / "config.example.json"
     example.write_text('{"backend": "ollama", "model": "m"}', encoding="utf-8")
