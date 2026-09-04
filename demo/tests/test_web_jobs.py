@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from delivery.web.jobs import Event, JobBusy, JobRunner, classify  # noqa: E402
+from delivery.web.jobs import DONE, ERROR, RUNNING, JobBusy, JobRunner, classify  # noqa: E402
 
 
 def wait_until(predicate, timeout=2.0):
@@ -134,54 +134,73 @@ def test_events_from_emits_heartbeats_while_blocked():
     assert not reader.is_alive()
 
 
-class _InterleavedRunner(JobRunner):
-    """Test double pinning the append-before-publish invariant `_finish` relies on.
+class _RecordingEvents(list):
+    """A list subclass that, on the terminal append, records job.state at that instant.
 
-    Reproduces the shape of `_finish` (append the terminal event, then publish the terminal
-    state) but stops in between so the test can force a reader into that exact window. A reader
-    using `events_from` must still see the terminal event and terminate, proving the append has
-    to come first: if a future change swapped the two steps, a reader arriving in the window
-    would see `job.state` still "running" with the terminal event already appended (this class),
-    or the reverse -- state flipped with no terminal event yet (the regression) -- and this test
-    is the harness that would catch the reverse case being reintroduced.
+    Swapped into `job.events` in place of the plain list, so it observes the real
+    `JobRunner._finish` from the outside -- no override, no dynamic dispatch trick. If `_finish`
+    ever published `job.state` before appending the terminal event, `state_when_terminal_appended`
+    would read "done"/"error" instead of "running".
     """
 
-    def __init__(self, appended: threading.Event, resume: threading.Event):
+    def __init__(self, job):
         super().__init__()
-        self._appended = appended
-        self._resume = resume
+        self.job = job
+        self.state_when_terminal_appended = None
 
-    def _finish(self, job, state, result, error):
-        with self._cond:
-            job.events.append(Event(i=len(job.events), type=state, text=error or ""))
-            self._cond.notify_all()
-        self._appended.set()
-        self._resume.wait(2)
-        with self._cond:
-            job.result = result
-            job.error = error
-            job.state = state
-            self._current = None
-            self._cond.notify_all()
+    def append(self, event):
+        if event.type in (DONE, ERROR):
+            self.state_when_terminal_appended = self.job.state
+        super().append(event)
 
 
-def test_finish_invariant_reader_gets_terminal_event_even_when_interleaved():
-    appended = threading.Event()
-    resume = threading.Event()
-    runner = _InterleavedRunner(appended, resume)
-    job = runner.start("plan", lambda report: {})
-    appended.wait(2)  # terminal event exists now; job.state is still deliberately "running"
-    assert job.state == "running"
-    seen = []
+def test_finish_appends_the_terminal_event_before_publishing_state():
+    runner = JobRunner()
+    go = threading.Event()
 
-    def drain():
-        for event in runner.events_from(job, 0, heartbeat=0.05):
-            seen.append(event)
+    job = runner.start("plan", lambda report: (go.wait(2), {})[-1])
+    # The worker is blocked on `go` before it can return, so no append has happened yet: safe to
+    # swap job.events in before letting it proceed to `_finish`.
+    job.events = _RecordingEvents(job)
+    go.set()
+    wait_until(lambda: job.state != RUNNING)
+    assert job.events.state_when_terminal_appended == RUNNING
 
-    reader = threading.Thread(target=drain)
-    reader.start()
-    resume.set()
-    reader.join(timeout=3)
-    assert not reader.is_alive()
-    terminal = [e for e in seen if e is not None][-1]
-    assert terminal.type == "done"
+
+def test_events_from_replays_everything_for_a_stale_index_on_a_finished_job():
+    runner = JobRunner()
+    job = runner.start("plan", lambda report: (report("a"), report("b"), {})[-1])
+    wait_until(lambda: job.state == "done")
+    replayed = [e for e in runner.events_from(job, 999, heartbeat=0.05) if e is not None]
+    assert [e.text for e in replayed] == ["a", "b", ""]
+    assert replayed[-1].type == "done"
+
+
+def test_events_from_caught_up_index_on_a_finished_job_yields_nothing_new():
+    runner = JobRunner()
+    job = runner.start("plan", lambda report: (report("a"), report("b"), {})[-1])
+    wait_until(lambda: job.state == "done")
+    caught_up = len(job.events)
+    replayed = [e for e in runner.events_from(job, caught_up, heartbeat=0.05) if e is not None]
+    assert replayed == []
+
+
+def test_start_rolls_back_and_marks_the_job_failed_if_the_thread_cannot_start(monkeypatch):
+    runner = JobRunner()
+
+    def boom_start(self, *args, **kwargs):
+        raise RuntimeError("no threads left")
+
+    monkeypatch.setattr(threading.Thread, "start", boom_start)
+    with pytest.raises(RuntimeError, match="no threads left"):
+        runner.start("plan", lambda report: {})
+
+    failed = next(iter(runner._jobs.values()))
+    assert failed.state == "error"
+    assert "worker thread" in failed.error
+    assert runner.current() is None
+
+    monkeypatch.undo()  # restore the real Thread.start before proving the runner recovered
+    job = runner.start("plan", lambda report: {"ok": True})
+    wait_until(lambda: job.state == "done")
+    assert job.result == {"ok": True}

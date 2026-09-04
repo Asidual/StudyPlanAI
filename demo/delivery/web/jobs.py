@@ -67,9 +67,11 @@ class JobRunner:
             self._current = job
         try:
             threading.Thread(target=self._run, args=(job, work), daemon=True).start()
-        except BaseException:  # thread creation failed: don't leave the runner busy forever
-            with self._cond:
-                self._current = None
+        except BaseException as e:
+            # The worker thread never ran at all: put the job in its terminal error state (not
+            # just clear _current), or GET /api/jobs/{id} would report a job that will never run
+            # as "running" forever. Reuses `_finish` so this still appends-then-publishes.
+            self._finish(job, ERROR, None, f"the worker thread could not be started: {e}")
             raise
         return job
 
@@ -110,24 +112,30 @@ class JobRunner:
         except BaseException as e:
             # BaseException, not Exception: SystemExit (the delivery layer calls sys.exit() in
             # several places) and a re-raised KeyboardInterrupt must still terminate the job, or
-            # `_current` stays set forever and every later start() raises JobBusy for good.
+            # `_current` stays set forever and every later start() raises JobBusy for good. Not
+            # re-raised: a worker thread has nobody to propagate to, and the job's error state
+            # (set below, via `finally`) is the report -- `_finish` already captures the failure
+            # completely (state, message, terminal event).
             state = ERROR
             error = str(e) or e.__class__.__name__
-            raise
         finally:
             self._finish(job, state, result, error)
 
     def events_from(self, job: Job, index: int, heartbeat: float = 15.0) -> Iterator[Event | None]:
         """Yield events from `index` on, then block for new ones. `None` is a heartbeat tick.
 
-        `index` is clamped into `[0, len(job.events)]` under the lock before anything else: a
-        client reconnecting with a stale index (too high, e.g. from a previous, longer job; or
-        negative) would otherwise wait for events that already exist and are never going to be
-        produced, then give up without ever yielding the terminal event once the job ends.
-        Ends after the terminal event, so a client that reads to exhaustion sees the whole job.
+        `index` is resolved under the lock before anything else. `index == len(job.events)` is a
+        legitimate caught-up client and keeps its normal behaviour (wait for what comes next).
+        `index > len(job.events)` cannot be caught-up -- it is a stale or bogus id, e.g. from a
+        previous, longer job -- so it replays from 0 instead: otherwise the generator would sit
+        waiting for events that are never going to reach that index and, once the job ends,
+        return without ever yielding the terminal event, leaving the browser with an empty
+        stream. A negative index is clamped up to 0. Ends after the terminal event, so a client
+        that reads to exhaustion sees the whole job.
         """
         with self._cond:
-            i = min(max(0, index), len(job.events))
+            n = len(job.events)
+            i = 0 if index > n else max(0, index)
         while True:
             with self._cond:
                 while i >= len(job.events):
