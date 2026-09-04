@@ -122,7 +122,12 @@ export default function Lesson() {
         jobId={job.id} kind="lesson"
         onDone={() => {
           if (dayRef.current !== forDay) return // user moved on while the job was finishing
-          setJob(null); load()
+          setJob(null)
+          // `load()` itself now awaits a network round trip (getLesson), so the check above only
+          // proves the user was on forDay at the moment onDone fired - not throughout. Bind the
+          // same day check as `isCurrent` so a resolution arriving after a further navigation is
+          // discarded instead of overwriting whatever day is on screen by then.
+          load(() => dayRef.current === forDay)
         }}
         onError={(message) => {
           if (dayRef.current !== forDay) return
