@@ -81,6 +81,18 @@ h3 {
   font-size: 1.05rem;
 }
 
+/* A plain `<p>` outside `.reading` (the muted context line on a card, the config note on a form)
+   had only the browser's own default margin before this — not a deliberate rhythm, just whatever
+   the UA stylesheet happened to do. `.reading p` is more specific and keeps its own, wider margin;
+   this only sets the baseline for everything else. */
+p {
+  margin: 0 0 0.75em;
+}
+
+p:last-child {
+  margin-bottom: 0;
+}
+
 /* --- focus ------------------------------------------------------------- */
 
 a:focus-visible,
@@ -279,6 +291,10 @@ button.primary,
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);
+  /* The one weight bump in the whole button set, reserved for the actual primary action of a
+     screen ("Inizia", "Correggi", "Segna come completato", "Genera il piano") — a plain button
+     never gets it, so this alone is enough to say "do this one" without adding a second colour. */
+  font-weight: 600;
 }
 
 button.primary:hover,
@@ -341,6 +357,7 @@ button.link.close {
 /* --- cards / stacks / rows ----------------------------------------------- */
 
 .card {
+  max-width: 34rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -349,10 +366,32 @@ button.link.close {
   margin-bottom: 1.25rem;
 }
 
+.card > *:last-child {
+  margin-bottom: 0;
+}
+
+/* Oggi's card is the answer to "what do I study now", read once at the start of every session —
+   this line above the title (day count, topic) is context for that answer, not part of it. Small,
+   spaced out, tight against the title below it, the way a caption sits above a heading rather than
+   reading as another line of body text. */
+.card > p.muted:first-child {
+  margin-bottom: 0.3em;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .stack {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
+}
+
+/* `.stack` already sets the rhythm between its own children via `gap` — a child's own margin (the
+   plain-paragraph rhythm added above, for instance) would only add an inconsistent extra gap on
+   top of it. */
+.stack > * {
+  margin: 0;
 }
 
 .row {
@@ -431,6 +470,7 @@ legend {
 /* --- progress bar ----------------------------------------------------------- */
 
 .progress {
+  max-width: 34rem;
   position: relative;
   height: 1.5rem;
   border-radius: 999px;
@@ -445,6 +485,13 @@ legend {
   transition: width 150ms ease;
 }
 
+/* This label sits on top of two different backgrounds at once — the accent fill on the left, the
+   plain track on the right — and `--text` is only tuned to sit on `--bg`/`--surface`. Measured
+   against `--accent` it fails contrast outright in both themes (dark text on the mid-tone accent
+   blue in light mode, light text on the light accent blue in dark mode). Recolouring per-pixel
+   isn't possible with one flat colour and two backgrounds, so instead the text carries its own
+   soft halo in `--surface` — legible over the fill and the track alike, in both themes, without
+   needing to know which portion of the bar it lands on. */
 .progress-label {
   position: absolute;
   inset: 0;
@@ -452,7 +499,9 @@ legend {
   align-items: center;
   justify-content: center;
   font-size: 0.8rem;
+  font-weight: 600;
   color: var(--text);
+  text-shadow: 0 0 2px var(--surface), 0 0 5px var(--surface);
 }
 
 /* --- day list (Plan page) ---------------------------------------------------- */
@@ -474,12 +523,16 @@ legend {
   border-bottom: none;
 }
 
+/* Five spans in a row (mark, day number, title, tag, score) read as one undifferentiated string at
+   the list's own 0.75rem gap. Grouping them by role instead — position tight against the number,
+   title given room to breathe, outcome pulled slightly right — is what turns it into a row that
+   scans instead of a row that has to be read left to right every time. */
 .daylist a,
 .daylist span {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.7rem 1rem;
+  gap: 0.6rem;
+  padding: 0.8rem 1rem;
   text-decoration: none;
   color: var(--text);
 }
@@ -490,6 +543,18 @@ legend {
 
 .daylist li.current {
   background: var(--accent-bg);
+}
+
+/* Today's row is the one answer to "where am I" this list has to give at a glance — background
+   tint alone (already there) is easy to miss on a long list, so the title itself gets weight too. */
+.daylist li.current .daytitle {
+  font-weight: 600;
+}
+
+/* A finished day recedes once it's behind you: the mark still says "done" in --ok, but the title
+   no longer needs the same weight as the days still ahead. */
+.daylist li.done .daytitle {
+  color: var(--muted);
 }
 
 .daylist a:focus-visible,
@@ -506,6 +571,8 @@ legend {
 .daylist .daynum {
   color: var(--muted);
   min-width: 5.5rem;
+  margin-right: 0.15rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .daylist .daytitle {
@@ -513,6 +580,7 @@ legend {
 }
 
 .daylist .tag {
+  margin-left: 0.5rem;
   font-size: 0.75rem;
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
@@ -521,6 +589,7 @@ legend {
 }
 
 .daylist .score {
+  margin-left: 0.5rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -597,6 +666,14 @@ legend {
   color: var(--bad);
 }
 
+/* Read for minutes at a stretch while a plan builds: the eye should be able to find "what is
+   happening right now" without hunting through everything already logged above it. The most recent
+   plain line gets full text colour instead of muted — warn/done/error keep their own colour, they
+   already stand out. */
+.progressview .log li:last-child:not(.warn):not(.done):not(.error) {
+  color: var(--text);
+}
+
 /* --- lesson: explanation ------------------------------------------------------ */
 
 .lesson-body {
@@ -641,8 +718,11 @@ legend {
 
 /* --- exercises ------------------------------------------------------------------ */
 
-.exercise {
+.exercises {
   max-width: 38rem;
+}
+
+.exercise {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1rem 1.25rem;
@@ -660,21 +740,31 @@ legend {
   margin-top: 1rem;
 }
 
-/* "Genera altri esercizi" and its progress log come after the exercise list with nothing of their
-   own to sit in (the step has no wrapping element) — a rule and some top space gives that block a
-   place to rest instead of hanging off the last exercise card, and keeps it a secondary action, not
-   the page's primary one. */
-.exercise ~ .progressview,
-.exercise ~ button.primary,
-.exercise ~ p.error {
-  max-width: 38rem;
-}
-
-.exercise ~ .progressview,
-.exercise ~ button.primary {
+/* "Genera altri esercizi" and its progress log come after the exercise list, inside the same
+   `.exercises` section — a rule and some top space gives that block a place to rest instead of
+   hanging off the last exercise card. This no longer depends on an `.exercise` actually existing
+   (a lesson can keep its quiz after every exercise was dropped by validation), so it holds even
+   when the list above it is empty. */
+.exercises .progressview,
+.exercises button.primary {
   margin-top: 1.5rem;
   padding-top: 1.5rem;
   border-top: 1px dashed var(--border);
+}
+
+/* It reads as an action available on this step, not as the page's primary one — "Segna come
+   completato" and "Correggi" keep the accent fill; this one gets the same quiet, outlined treatment
+   as every other secondary button on the page, even though it keeps the `primary` class in markup. */
+.exercises button.primary {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+  font-weight: 400;
+}
+
+.exercises button.primary:hover {
+  border-color: var(--accent);
+  filter: none;
 }
 
 /* --- quiz ---------------------------------------------------------------------- */
@@ -747,18 +837,28 @@ legend {
 
 .stepper {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.15rem;
   margin: 1rem 0 1.5rem;
   border-bottom: 1px solid var(--border);
 }
 
+/* The control touched most often in a session, and until now the only state it had was "active" —
+   moving the pointer or a keyboard focus over an inactive tab did nothing at all, because the base
+   button's own hover rule (which only changes `border-color`) has no border here to colour. Wider
+   padding gives the three tabs a steadier rhythm and a larger target; the explicit hover gives the
+   two you are not on a visible response before you commit to a click. */
 .stepper .step {
   border: none;
   border-radius: 0;
   border-bottom: 2px solid transparent;
   background: none;
-  padding: 0.6rem 0.2rem;
+  padding: 0.65rem 0.9rem;
   color: var(--muted);
+}
+
+.stepper .step:hover:not(.active) {
+  color: var(--text);
+  border-bottom-color: var(--border);
 }
 
 .stepper .step.active {

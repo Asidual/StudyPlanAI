@@ -194,7 +194,7 @@ export default function Lesson() {
         <Explanation text={lesson.explanation} keyPoints={lesson.key_points} />
       )}
       {step === 1 && (
-        <>
+        <section className="exercises">
           {allExercises.map((ex, i) => <Exercise key={i} index={i} exercise={ex} />)}
           {exerciseJob ? (
             <JobProgress
@@ -217,7 +217,7 @@ export default function Lesson() {
             <button className="primary" onClick={moreExercises}>Genera altri esercizi</button>
           )}
           {exerciseError && <p className="error">{exerciseError}</p>}
-        </>
+        </section>
       )}
       {step === 2 && (
         <>
