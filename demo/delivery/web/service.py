@@ -2,7 +2,6 @@
 grading and progress. Everything that touches disk goes through JsonStorage.
 """
 
-import re
 from datetime import date, datetime, timedelta
 from typing import Callable
 
@@ -174,41 +173,6 @@ def build_lesson_job(cfg: dict, storage, day: int) -> Callable:
 
 # --- lessons and quiz -------------------------------------------------------
 
-_BLANK_LINE = re.compile(r"\n\s*\n")
-_ENUM_BREAK = re.compile(r"(?<=[.!?])\s+(?=\d+\.\s|[-*•]\s)")
-_SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
-_SENTENCES_PER_CHUNK = 3
-
-
-def explanation_paragraphs(text) -> list:
-    """Break a lesson explanation into paragraphs for the reading column.
-
-    Text that already has blank-line breaks is split on those and left otherwise untouched: that
-    is the well-formed case. Text with single newlines but no blank line splits on those. Text
-    with no newlines at all is split right before an inline enumerator ("1. ", "- ", "* ", "• ")
-    that follows the end of a sentence, since a local model sometimes runs a numbered list into
-    the prose instead of breaking it out; if there is no such enumerator, whole sentences are
-    grouped into chunks of about three so the reader still gets some breathing room. Anything
-    that is not a non-empty string yields no paragraphs, never an error.
-    """
-    if not isinstance(text, str) or not text.strip():
-        return []
-    if _BLANK_LINE.search(text):
-        return [p for p in _BLANK_LINE.split(text) if p.strip()]
-    if "\n" in text:
-        return [p.strip() for p in text.split("\n") if p.strip()]
-    parts = [p.strip() for p in _ENUM_BREAK.split(text) if p.strip()]
-    if len(parts) > 1:
-        return parts
-    sentences = [s.strip() for s in _SENTENCE_BREAK.split(text) if s.strip()]
-    if len(sentences) <= 1:
-        return [text.strip()]
-    return [
-        " ".join(sentences[i:i + _SENTENCES_PER_CHUNK])
-        for i in range(0, len(sentences), _SENTENCES_PER_CHUNK)
-    ]
-
-
 def public_lesson(lesson: dict) -> dict:
     """The lesson as the browser may see it: correct options removed until the quiz is submitted."""
     answered = isinstance(lesson.get("answers"), list)
@@ -222,7 +186,6 @@ def public_lesson(lesson: dict) -> dict:
         **lesson,
         "quiz": quiz,
         "answered": answered,
-        "paragraphs": explanation_paragraphs(lesson.get("explanation")),
     }
     if answered:
         # Graded here, once, so the browser never has to score anything itself.

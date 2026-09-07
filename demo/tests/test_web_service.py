@@ -77,54 +77,11 @@ def test_public_lesson_hides_the_answers_until_they_are_given():
     assert answered["result"] == service.grade_quiz(LESSON, [1, 0])
 
 
-def test_public_lesson_adds_paragraphs_without_touching_explanation():
-    public = service.public_lesson(LESSON)
+def test_public_lesson_does_not_add_a_paragraphs_field(storage):
+    """The browser renders the markup itself now; the server hands over the text as written."""
+    public = service.public_lesson(dict(LESSON))
+    assert "paragraphs" not in public
     assert public["explanation"] == LESSON["explanation"]
-    assert public["paragraphs"] == service.explanation_paragraphs(LESSON["explanation"])
-
-
-def test_explanation_paragraphs_passes_a_blank_line_text_through_unchanged():
-    text = "Prima parte del discorso.\n\nSeconda parte, con più dettagli.\n\nTerza e ultima parte."
-    assert service.explanation_paragraphs(text) == [
-        "Prima parte del discorso.",
-        "Seconda parte, con più dettagli.",
-        "Terza e ultima parte.",
-    ]
-
-
-def test_explanation_paragraphs_splits_on_single_newlines_when_there_is_no_blank_line():
-    text = "Prima riga.\nSeconda riga.\nTerza riga."
-    assert service.explanation_paragraphs(text) == ["Prima riga.", "Seconda riga.", "Terza riga."]
-
-
-def test_explanation_paragraphs_breaks_before_an_inline_enumerator():
-    text = (
-        "Oggi vediamo i tre strumenti principali: Diaframma, Tempi di scatto e ISO. "
-        "1. Il Diaframma (Apertura): controlla la quantità di luce che entra. "
-        "2. Il Tempo di Scatto: controlla per quanto tempo entra la luce. "
-        "3. L'ISO: controlla la sensibilità del sensore."
-    )
-    assert service.explanation_paragraphs(text) == [
-        "Oggi vediamo i tre strumenti principali: Diaframma, Tempi di scatto e ISO.",
-        "1. Il Diaframma (Apertura): controlla la quantità di luce che entra.",
-        "2. Il Tempo di Scatto: controlla per quanto tempo entra la luce.",
-        "3. L'ISO: controlla la sensibilità del sensore.",
-    ]
-
-
-def test_explanation_paragraphs_groups_sentences_when_there_is_no_enumerator():
-    text = " ".join(f"Frase numero {i}." for i in range(1, 8))
-    paragraphs = service.explanation_paragraphs(text)
-    assert paragraphs == [
-        "Frase numero 1. Frase numero 2. Frase numero 3.",
-        "Frase numero 4. Frase numero 5. Frase numero 6.",
-        "Frase numero 7.",
-    ]
-
-
-@pytest.mark.parametrize("value", ["", "   ", None, 42, ["Testo"], {}])
-def test_explanation_paragraphs_never_throws_and_returns_empty_for_bad_input(value):
-    assert service.explanation_paragraphs(value) == []
 
 
 def test_grade_quiz_counts_and_explains_every_question():
