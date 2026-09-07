@@ -552,7 +552,48 @@ def test_post_lesson_generates_and_saves_it(client):
     assert client.storage.load_lesson(1)["title"] == "T1"
 ```
 
-Search the rest of `test_web_api.py` and `test_cli.py` for `call_model` and convert every remaining lesson-generating patch the same way (`patch.object(<module>, "LocalModelClient", lambda cfg: FakeModel([...]))`). Leave patches that concern the *plan* pipeline alone.
+`demo/tests/test_cli.py` needs three changes. First, its `LESSON` fixture is
+`{"day": 1, "title": "Numeri", "explanation": "Testo", "key_points": [], "exercises": [], "quiz": []}` —
+neither an exercise nor a quiz question, which is exactly the case `validate_lesson` refuses. Give it
+one quiz question, so it is a lesson the app would agree to save:
+
+```python
+LESSON = {"day": 1, "title": "Numeri", "explanation": "Testo", "key_points": [],
+          "exercises": [], "quiz": [{"question": "Q", "options": ["a", "b"], "answer": 1}]}
+```
+
+Then add `from conftest import FakeModel` to its imports and replace the two tests that patch
+`cli.call_model`:
+
+```python
+def test_today_generates_saves_and_advances(storage, capsys):
+    storage.save_plan(PLAN)
+    model = FakeModel([LESSON])
+    with patch.object(cli, "LocalModelClient", lambda cfg: model), \
+         patch("builtins.input", return_value="y"):
+        cli.cmd_today(CFG, storage)
+    assert model.calls == 1
+    assert "Today is DAY 1 of 2" in model.prompts[0]
+    assert storage.load_lesson(1) == LESSON
+    assert storage.load_plan()["current_day"] == 2
+    assert "Tomorrow: Day 2 - Somme" in capsys.readouterr().out
+
+
+def test_today_reuses_saved_lesson_without_model(storage, capsys):
+    storage.save_plan(PLAN)
+    storage.save_lesson(1, LESSON)
+    model = FakeModel([])
+    with patch.object(cli, "LocalModelClient", lambda cfg: model), \
+         patch("builtins.input", return_value="n"):
+        cli.cmd_today(CFG, storage)
+    assert model.calls == 0
+    assert "already generated" in capsys.readouterr().out
+    assert storage.load_plan()["current_day"] == 1
+```
+
+`storage.load_lesson(1) == LESSON` still holds: `validate_lesson` returns exactly the six keys that
+fixture has, with the same values. Leave every patch that concerns the *plan* pipeline alone, and
+leave `tests/test_model_backend.py` alone — it tests `call_model` itself, which still exists.
 
 - [ ] **Step 5: Run the tests to verify they pass**
 
@@ -1293,7 +1334,7 @@ def test_post_exercises_409s_while_another_job_runs(client):
     client.storage.save_plan(PLAN)
     client.storage.save_lesson(1, dict(LESSON))
     release = threading.Event()
-    client.runner.start("plan", lambda report: release.wait(5) and {})
+    client.runner.start("plan", lambda report: (release.wait(2), {})[-1])  # the file's own idiom
     try:
         assert client.post("/api/lesson/1/exercises").status_code == 409
     finally:
