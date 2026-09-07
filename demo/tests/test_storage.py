@@ -114,6 +114,20 @@ def test_save_answers_writes_into_the_lesson_file(tmp_path):
     assert s.load_lesson(1)["answers"] == [0, 1, None]
 
 
+def test_append_exercises_creates_the_key_then_adds_to_it(tmp_path):
+    s = JsonStorage(tmp_path)
+    s.save_lesson(1, {"day": 1, "exercises": [{"question": "q0", "solution": "s0"}]})
+    s.append_exercises(1, [{"question": "q1", "solution": "s1"}])
+    s.append_exercises(1, [{"question": "q2", "solution": "s2"}])
+    lesson = s.load_lesson(1)
+    assert [e["question"] for e in lesson["extra_exercises"]] == ["q1", "q2"]
+    assert [e["question"] for e in lesson["exercises"]] == ["q0"]
+
+
+def test_append_exercises_returns_none_when_there_is_no_lesson(tmp_path):
+    assert JsonStorage(tmp_path).append_exercises(4, [{"question": "q", "solution": "s"}]) is None
+
+
 def test_load_config_copies_example_when_missing(tmp_path, capsys):
     example = tmp_path / "config.example.json"
     example.write_text('{"backend": "ollama", "model": "m"}', encoding="utf-8")

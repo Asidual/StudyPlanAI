@@ -157,6 +157,19 @@ class JsonStorage:
         lesson["answers"] = answers
         self.save_lesson(day, lesson)
 
+    def append_exercises(self, day: int, items: list) -> dict | None:
+        """Add exercises to the lesson's extra_exercises, creating the key. None if it is not there.
+
+        Additive, like record_progress: a lesson written before this field existed simply gains it,
+        and the CLI, which never reads it, keeps working.
+        """
+        lesson = self.load_lesson(day)
+        if lesson is None:
+            return None
+        lesson["extra_exercises"] = list(lesson.get("extra_exercises") or []) + list(items)
+        self.save_lesson(day, lesson)
+        return lesson
+
     def clear_lessons(self) -> None:
         if self.lessons_dir.exists():
             shutil.rmtree(self.lessons_dir)
