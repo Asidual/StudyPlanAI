@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from conftest import FakeModel  # noqa: E402
 import delivery.cli as cli  # noqa: E402
 from storage.json_store import JsonStorage  # noqa: E402
 
@@ -17,7 +18,8 @@ PLAN = {
     "days": [{"day": 1, "title": "Numeri", "goal": "g", "prerequisites": "none"},
              {"day": 2, "title": "Somme", "goal": "g", "prerequisites": "Day 1"}],
 }
-LESSON = {"day": 1, "title": "Numeri", "explanation": "Testo", "key_points": [], "exercises": [], "quiz": []}
+LESSON = {"day": 1, "title": "Numeri", "explanation": "Testo", "key_points": [],
+          "exercises": [], "quiz": [{"question": "Q", "options": ["a", "b"], "answer": 1}]}
 
 
 @pytest.fixture
@@ -41,10 +43,12 @@ def test_status_prints_progress(storage, capsys):
 
 def test_today_generates_saves_and_advances(storage, capsys):
     storage.save_plan(PLAN)
-    with patch.object(cli, "call_model", return_value=LESSON) as cm, patch("builtins.input", return_value="y"):
+    model = FakeModel([LESSON])
+    with patch.object(cli, "LocalModelClient", lambda cfg: model), \
+         patch("builtins.input", return_value="y"):
         cli.cmd_today(CFG, storage)
-    cm.assert_called_once()
-    assert "Today is DAY 1 of 2" in cm.call_args.args[1]
+    assert model.calls == 1
+    assert "Today is DAY 1 of 2" in model.prompts[0]
     assert storage.load_lesson(1) == LESSON
     assert storage.load_plan()["current_day"] == 2
     assert "Tomorrow: Day 2 - Somme" in capsys.readouterr().out
@@ -53,9 +57,11 @@ def test_today_generates_saves_and_advances(storage, capsys):
 def test_today_reuses_saved_lesson_without_model(storage, capsys):
     storage.save_plan(PLAN)
     storage.save_lesson(1, LESSON)
-    with patch.object(cli, "call_model") as cm, patch("builtins.input", return_value="n"):
+    model = FakeModel([])
+    with patch.object(cli, "LocalModelClient", lambda cfg: model), \
+         patch("builtins.input", return_value="n"):
         cli.cmd_today(CFG, storage)
-    cm.assert_not_called()
+    assert model.calls == 0
     assert "already generated" in capsys.readouterr().out
     assert storage.load_plan()["current_day"] == 1
 

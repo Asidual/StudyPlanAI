@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from conftest import FakeModel  # noqa: E402
 import delivery.web.service as service  # noqa: E402
 from delivery.web.app import create_app  # noqa: E402
 from delivery.web.jobs import JobRunner  # noqa: E402
@@ -169,11 +170,12 @@ def test_get_lesson_hides_the_answer_then_shows_it(client):
 
 def test_post_lesson_generates_and_saves_it(client):
     client.storage.save_plan(PLAN)
-    with patch.object(service, "call_model", return_value=LESSON) as cm:
+    model = FakeModel([LESSON])
+    with patch.object(service, "LocalModelClient", lambda cfg: model):
         r = client.post("/api/lesson/1")
         assert r.status_code == 202
         wait_for(client.runner.get(r.json()["job_id"]), "done")
-    assert "Today is DAY 1 of 2" in cm.call_args.args[1]
+    assert "Today is DAY 1 of 2" in model.prompts[0]
     assert client.storage.load_lesson(1)["title"] == "T1"
 
 

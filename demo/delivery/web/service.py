@@ -6,10 +6,10 @@ import re
 from datetime import date, datetime, timedelta
 from typing import Callable
 
-from backends.model import LocalModelClient, call_model
+from backends.model import LocalModelClient
 from backends.search import ENV_KEY, make_search_client
 from core.context import BuildContext, PlanInputs
-from core.lesson import build_lesson_prompt
+from core.lesson import generate_lesson
 from core.pipeline import build_plan
 
 LEVELS = ("beginner", "intermediate", "advanced")
@@ -160,13 +160,13 @@ def build_plan_job(cfg: dict, storage, environ, inputs: PlanInputs) -> Callable:
 
 
 def build_lesson_job(cfg: dict, storage, day: int) -> Callable:
-    """Return the work function for a 'lesson' job: one model call, saved under day_NN.json."""
+    """Return the work function for a 'lesson' job: one validated model call, saved as day_NN.json."""
     def work(report) -> dict:
-        plan = storage.load_plan()
+        plan = usable_plan(storage)
         if plan is None:
             raise ValidationError("no plan")
         report(f"Generating lesson for day {day} with {cfg['model']}")
-        lesson = call_model(cfg, build_lesson_prompt(plan, day))
+        lesson = generate_lesson(LocalModelClient(cfg), plan, day, report)
         storage.save_lesson(day, lesson)
         return lesson
     return work

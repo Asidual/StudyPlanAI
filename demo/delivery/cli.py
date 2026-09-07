@@ -13,10 +13,10 @@ import os
 import sys
 import textwrap
 
-from backends.model import LocalModelClient, call_model
+from backends.model import LocalModelClient
 from backends.search import ENV_KEY, make_search_client
 from core.context import BuildContext, PlanInputs
-from core.lesson import build_lesson_prompt
+from core.lesson import generate_lesson
 from core.pipeline import build_plan
 from storage.config import load_config
 from storage.json_store import JsonStorage
@@ -165,9 +165,8 @@ def cmd_today(cfg: dict, storage: JsonStorage) -> None:
     if lesson is not None:
         print(f"[info] Lesson for day {day} already generated, showing the saved one.\n")
     else:
-        prompt = build_lesson_prompt(plan, day)
         print(f"Generating lesson for day {day} with {cfg['model']}...\n")
-        lesson = call_model(cfg, prompt)
+        lesson = generate_lesson(LocalModelClient(cfg), plan, day, lambda m: print(f"[warn] {m}"))
         storage.save_lesson(day, lesson)
 
     print_lesson(lesson, day, plan["total_days"])
