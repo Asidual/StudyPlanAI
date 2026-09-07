@@ -46,16 +46,24 @@ class BuildContext:
         self.report(f"[warn] {msg}")
 
 
-def call_role(ctx: BuildContext, stage_name: str, prompt: str, validator: Callable, *, num_ctx: int | None = None) -> dict:
+def call_validated(model, prompt: str, validator: Callable, *, warn: Callable[[str], None],
+                   label: str = "reply", num_ctx: int | None = None):
     """Ask the model, validate the reply; on ArtifactError retry the same prompt once.
 
     ModelOutputError (unparseable reply after call_model's own HTTP retry) propagates unchanged.
+    `validator` receives the raw reply; a caller that needs more context binds it in a closure.
     """
     for attempt in (1, 2):
-        reply = ctx.model.complete_json(prompt, num_ctx=num_ctx)
+        reply = model.complete_json(prompt, num_ctx=num_ctx)
         try:
-            return validator(reply, ctx)
+            return validator(reply)
         except ArtifactError as e:
             if attempt == 2:
                 raise
-            ctx.warn(f"{stage_name}: reply failed validation ({e}); retrying once")
+            warn(f"{label}: reply failed validation ({e}); retrying once")
+
+
+def call_role(ctx: BuildContext, stage_name: str, prompt: str, validator: Callable, *, num_ctx: int | None = None) -> dict:
+    """call_validated for a pipeline role: the validator also sees the BuildContext."""
+    return call_validated(ctx.model, prompt, lambda reply: validator(reply, ctx),
+                          warn=ctx.warn, label=stage_name, num_ctx=num_ctx)
