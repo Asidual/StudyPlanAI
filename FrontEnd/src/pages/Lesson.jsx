@@ -167,13 +167,16 @@ export default function Lesson() {
     setExerciseError(null)
     try {
       const started = await generateExercises(day)
-      if (started?.job_id) setExerciseJob(started.job_id)
+      if (started?.job_id) setExerciseJob({ id: started.job_id, day })
     } catch (e) {
       setExerciseError(friendlyError(e))
     }
   }
 
   const allExercises = [...lesson.exercises, ...lesson.extra_exercises]
+  // Pinned once at render time, like the lesson's own `forDay` above: a resolution arriving after
+  // the user has navigated to another day must not touch that day's state.
+  const exerciseForDay = exerciseJob?.day
 
   return (
     <article>
@@ -195,16 +198,20 @@ export default function Lesson() {
           {allExercises.map((ex, i) => <Exercise key={i} index={i} exercise={ex} />)}
           {exerciseJob ? (
             <JobProgress
-              key={exerciseJob}
-              jobId={exerciseJob}
+              key={exerciseJob.id}
+              jobId={exerciseJob.id}
               kind="exercises"
               onDone={() => {
+                if (dayRef.current !== exerciseForDay) return // user moved on while the job was finishing
                 setExerciseJob(null)
                 // Re-read from the server rather than splicing the reply into state: what is on
                 // screen then is what is on disk. Same day guard as the lesson's own job.
-                load(() => dayRef.current === day)
+                load(() => dayRef.current === exerciseForDay)
               }}
-              onError={(message) => { setExerciseJob(null); setExerciseError(message) }}
+              onError={(message) => {
+                if (dayRef.current !== exerciseForDay) return
+                setExerciseJob(null); setExerciseError(message)
+              }}
             />
           ) : !lesson.exercises_full && (
             <button className="primary" onClick={moreExercises}>Genera altri esercizi</button>
