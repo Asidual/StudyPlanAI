@@ -1,7 +1,9 @@
 """JSON file storage for the demo: plan.json, lessons/day_NN.json and the plan_build/ artifacts."""
 
 import json
+import os
 import shutil
+import tempfile
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[1]  # demo/
@@ -32,9 +34,23 @@ def _read_json(path: Path) -> dict | None:
 
 
 def _write_json(path: Path, obj: dict) -> None:
+    """Serialise into a temporary file beside the target, then replace it in one step.
+
+    Writing straight into the target truncates it first, so an interrupt mid-write leaves a
+    half-written file. For plan.json that is not a corrupt file the user can inspect: usable_plan()
+    correctly reads it as "no plan at all", the interface offers to start over, and the history is
+    gone. os.replace is atomic on Windows as well as POSIX.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as f:
-        json.dump(obj, f, indent=2, ensure_ascii=False)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(obj, f, indent=2, ensure_ascii=False)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 class BuildStore:

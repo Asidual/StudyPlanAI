@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from storage.config import load_config  # noqa: E402
-from storage.json_store import ARTIFACT_NAMES, BuildStore, JsonStorage  # noqa: E402
+from storage.json_store import ARTIFACT_NAMES, BuildStore, JsonStorage, _write_json  # noqa: E402
 
 PLAN = {"topic": "X", "total_days": 2, "current_day": 1, "days": [{"day": 1, "title": "a"}, {"day": 2, "title": "b"}]}
 
@@ -126,3 +126,21 @@ def test_load_config_copies_example_when_missing(tmp_path, capsys):
     target.write_text('{"backend": "lmstudio", "model": "m2"}', encoding="utf-8")
     assert load_config(config_file=target, example=example)["backend"] == "lmstudio"
     assert capsys.readouterr().out == ""
+
+
+def test_write_json_replaces_the_file_in_one_step(tmp_path):
+    path = tmp_path / "plan.json"
+    _write_json(path, {"topic": "Algebra"})
+    _write_json(path, {"topic": "Regex"})
+    assert json.loads(path.read_text(encoding="utf-8")) == {"topic": "Regex"}
+    assert list(tmp_path.glob("*.tmp")) == []
+
+
+def test_write_json_leaves_the_previous_file_intact_when_serialising_fails(tmp_path):
+    """A half-written plan.json reads back as 'no plan at all', so the old one must survive."""
+    path = tmp_path / "plan.json"
+    _write_json(path, {"topic": "Algebra"})
+    with pytest.raises(TypeError):
+        _write_json(path, {"topic": object()})
+    assert json.loads(path.read_text(encoding="utf-8")) == {"topic": "Algebra"}
+    assert list(tmp_path.glob("*.tmp")) == []
