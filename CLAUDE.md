@@ -62,6 +62,9 @@ We are validating the core loop with the smallest possible surface. Do not build
 5. Unit tests: `.venv/Scripts/python.exe -m pytest demo/tests -q` from the repo root. They mock the model and the search API; keep it that way.
 6. Browser: `cd FrontEnd && npm run build`, then `cd demo && python demo.py web` and repeat steps 2–4
    from the interface. Frontend changes only need `npm run dev` with the Python server running.
+   Check that the lesson renders its markup — formulas, bold key terms and lists — rather than
+   showing `$`, `**` or backticks. On the exercises step, click "Genera altri esercizi" and check
+   the three new exercises are still there after a reload.
 
 Tests live under `demo/tests/` (`conftest.py` provides `FakeModel`, `FakeSearch` and `make_ctx`). Any logic that does not need a model — validators, scheduler arithmetic, prompt rendering, storage, CLI flow — must have a test.
 

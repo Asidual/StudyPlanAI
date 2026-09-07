@@ -33,11 +33,12 @@ def extract_json(text: str) -> dict:
     """Parse JSON from the model output, tolerating markdown fences or prose around it."""
     text = text.strip()
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE)
+    text = repair_lone_backslashes(text)
     start = text.find("{")
     if start == -1:
         raise ModelOutputError(f"No JSON object found in model output:\n{text[:500]}")
     try:
-        obj, _ = json.JSONDecoder().raw_decode(repair_lone_backslashes(text), start)
+        obj, _ = json.JSONDecoder().raw_decode(text, start)
     except json.JSONDecodeError as e:
         if text.count("{") > text.count("}"):
             raise ModelOutputError(f"{TRUNCATED_HINT}\nOutput ends with: ...{text[-200:]}") from e

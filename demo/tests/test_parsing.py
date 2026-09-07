@@ -94,3 +94,9 @@ def test_extract_json_repairs_regardless_of_unbalanced_dollars():
     reply = r'{"explanation": "costa 5$ e $\theta$ vale"}'
     out = extract_json(reply)["explanation"]
     assert out == r"costa 5$ e $\theta$ vale"
+
+
+def test_extract_json_tolerates_latex_in_the_prose_before_the_object():
+    r"""The repair inserts characters, so `start` must be found in the repaired text, not before it."""
+    reply = r'Ecco il JSON per \theta: {"explanation": "ok"}'
+    assert extract_json(reply) == {"explanation": "ok"}

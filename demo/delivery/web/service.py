@@ -166,7 +166,11 @@ def build_lesson_job(cfg: dict, storage, day: int) -> Callable:
         if plan is None:
             raise ValidationError("no plan")
         report(f"Generating lesson for day {day} with {cfg['model']}")
-        lesson = generate_lesson(LocalModelClient(cfg), plan, day, report)
+
+        def warn(message: str) -> None:
+            report(f"[warn] {message}")
+
+        lesson = generate_lesson(LocalModelClient(cfg), plan, day, warn)
         storage.save_lesson(day, lesson)
         return lesson
     return work
@@ -176,11 +180,17 @@ def build_exercises_job(cfg: dict, storage, day: int) -> Callable:
     """Return the work function for an 'exercises' job: one model call appended to the lesson."""
     def work(report) -> dict:
         plan = usable_plan(storage)
+        if plan is None:
+            raise ValidationError("no plan")
         lesson = storage.load_lesson(day)
-        if plan is None or lesson is None:
+        if lesson is None:
             raise ValidationError(f"day {day} has no lesson yet")
         report(f"Writing more exercises for day {day} with {cfg['model']}")
-        items = generate_more_exercises(LocalModelClient(cfg), plan, day, lesson, report)
+
+        def warn(message: str) -> None:
+            report(f"[warn] {message}")
+
+        items = generate_more_exercises(LocalModelClient(cfg), plan, day, lesson, warn)
         storage.append_exercises(day, items)
         report(f"Added {len(items)} exercise(s) to day {day}")
         return {"added": len(items)}

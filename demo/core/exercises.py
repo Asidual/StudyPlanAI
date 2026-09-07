@@ -38,7 +38,7 @@ def build_more_exercises_prompt(plan: dict, day: int, lesson: dict) -> str:
         language=plan.get("language", "English"),
         day=day,
         total_days=plan["total_days"],
-        title=info["title"],
+        title=info.get("title", ""),
         goal=info.get("goal", ""),
         count=BATCH,
         existing_questions=existing,

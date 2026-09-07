@@ -77,7 +77,7 @@ def test_public_lesson_hides_the_answers_until_they_are_given():
     assert answered["result"] == service.grade_quiz(LESSON, [1, 0])
 
 
-def test_public_lesson_does_not_add_a_paragraphs_field(storage):
+def test_public_lesson_does_not_add_a_paragraphs_field():
     """The browser renders the markup itself now; the server hands over the text as written."""
     public = service.public_lesson(dict(LESSON))
     assert "paragraphs" not in public

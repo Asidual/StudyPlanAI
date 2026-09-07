@@ -179,6 +179,18 @@ def test_post_lesson_generates_and_saves_it(client):
     assert client.storage.load_lesson(1)["title"] == "T1"
 
 
+def test_post_lesson_reports_a_validation_warning_as_a_warn_event(client):
+    """A retried lesson must warn as a warn event, not an unlabelled stage line (jobs.classify)."""
+    client.storage.save_plan(PLAN)
+    model = FakeModel([{}, LESSON])  # first reply has no explanation: fails validation, retries
+    with patch.object(service, "LocalModelClient", lambda cfg: model):
+        r = client.post("/api/lesson/1")
+        assert r.status_code == 202
+        job = client.runner.get(r.json()["job_id"])
+        wait_for(job, "done")
+    assert any(e.type == "warn" for e in job.events), [e.text for e in job.events]
+
+
 def test_post_lesson_says_when_it_already_exists(client):
     client.storage.save_plan(PLAN)
     client.storage.save_lesson(1, LESSON)

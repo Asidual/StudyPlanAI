@@ -11,9 +11,10 @@ import Quiz from '../components/Quiz.jsx'
 
 const STEPS = ['Spiegazione', 'Esercizi', 'Quiz']
 
-// The model's JSON reply is never validated for shape (only parsed), so a lesson can plainly be
-// missing a key. The CLI already defends with lesson.get(key, default); this is the browser's
-// equivalent so a thin lesson degrades instead of white-screening.
+// validate_lesson only runs on newly generated lessons; a lesson saved before it landed is
+// served as-is by public_lesson, so it can still plainly be missing a key. The CLI already
+// defends with lesson.get(key, default); this is the browser's equivalent for those older
+// files, so a thin lesson degrades instead of white-screening.
 function normalizeLesson(l) {
   return {
     ...l,
@@ -42,6 +43,10 @@ export default function Lesson() {
   // progress view, only the area under the exercises.
   const [exerciseJob, setExerciseJob] = useState(null)
   const [exerciseError, setExerciseError] = useState(null)
+  // Same problem Quiz.jsx solves with its own sendingRef: `useState` is batched, so two clicks on
+  // "Genera altri esercizi" in the same tick both see `exerciseJob` as null before either
+  // re-render lands. This ref updates synchronously and is what actually stops the second POST.
+  const exerciseSendingRef = useRef(false)
 
   // Tracks the day actually on screen so callbacks created for an earlier day (see onDone/onError
   // below) can tell they are stale once the user has navigated on, instead of writing their result
@@ -164,12 +169,16 @@ export default function Lesson() {
   }
 
   async function moreExercises() {
+    if (exerciseSendingRef.current) return
+    exerciseSendingRef.current = true
     setExerciseError(null)
     try {
       const started = await generateExercises(day)
       if (started?.job_id) setExerciseJob({ id: started.job_id, day })
     } catch (e) {
       setExerciseError(friendlyError(e))
+    } finally {
+      exerciseSendingRef.current = false
     }
   }
 
@@ -204,6 +213,7 @@ export default function Lesson() {
               onDone={() => {
                 if (dayRef.current !== exerciseForDay) return // user moved on while the job was finishing
                 setExerciseJob(null)
+                setExerciseError(null)
                 // Re-read from the server rather than splicing the reply into state: what is on
                 // screen then is what is on disk. Same day guard as the lesson's own job.
                 load(() => dayRef.current === exerciseForDay)
