@@ -59,11 +59,16 @@ def test_extract_json_leaves_a_correctly_escaped_reply_alone():
     assert extract_json(reply)["explanation"] == r"un angolo $\theta$"
 
 
-def test_extract_json_still_honours_real_newlines_and_tabs():
-    """\\n before a letter is a real line break in these explanations - every list item is one."""
-    reply = '{"explanation": "prima riga\\nseconda riga\\n\\nnuovo capoverso\\tcolonna"}'
-    out = extract_json(reply)["explanation"]
-    assert out == "prima riga\nseconda riga\n\nnuovo capoverso\tcolonna"
+def test_extract_json_still_honours_real_newlines():
+    r"""\n before a letter is a real line break here - every list item starts with one."""
+    reply = '{"explanation": "prima riga\\nseconda riga\\n\\nnuovo capoverso"}'
+    assert extract_json(reply)["explanation"] == "prima riga\nseconda riga\n\nnuovo capoverso"
+
+
+def test_extract_json_leaves_a_tab_that_cannot_be_a_latex_command_alone():
+    r"""The repair only fires when a letter follows, so a tab before a space stays a tab."""
+    reply = '{"explanation": "colonna\\t 2"}'
+    assert extract_json(reply)["explanation"] == "colonna\t 2"
 
 
 def test_extract_json_repairs_inside_nested_values_too():
@@ -75,3 +80,17 @@ def test_extract_json_still_raises_on_an_invalid_escape_it_cannot_repair():
     """\\m is not in the repair set, so this stays the loud failure it already was."""
     with pytest.raises(ModelOutputError):
         extract_json(r'{"explanation": "lo spazio $\mathbb{R}^n$"}')
+
+
+def test_extract_json_repairs_display_math_too():
+    r"""Two of the six corruptions observed on 2026-09-07 were inside $$...$$."""
+    reply = r'{"explanation": "formule:\n\n$$x = \text{cos}(\theta)$$"}'
+    out = extract_json(reply)["explanation"]
+    assert out == "formule:\n\n$$x = \\text{cos}(\\theta)$$"
+    assert "\t" not in out
+
+
+def test_extract_json_repairs_regardless_of_unbalanced_dollars():
+    reply = r'{"explanation": "costa 5$ e $\theta$ vale"}'
+    out = extract_json(reply)["explanation"]
+    assert out == r"costa 5$ e $\theta$ vale"
