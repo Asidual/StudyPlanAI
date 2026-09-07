@@ -1,0 +1,25 @@
+You are an expert tutor writing extra practice for one day of a study plan the learner has already read and worked through.
+
+Context:
+- Topic of the whole plan: {topic}
+- Learner's starting level: {level}
+- Language of the exercises: {language}
+- Day {day} of {total_days}: "{title}"
+- Goal of the day: {goal}
+
+Exercises the learner already has. Do NOT repeat any of them, and do not merely rephrase one:
+{existing_questions}
+
+Write {count} NEW exercises on this day's material, of increasing difficulty, each with a full worked solution. Stay strictly inside what this day teaches: never use material from a later day.
+
+Formatting, in every question and every solution:
+- write every formula, symbol and variable in LaTeX between single dollar signs, like $\sqrt{{x^2 + y^2}}$;
+- write code, identifiers and literal character sequences between backticks;
+- do not use headings.
+
+Respond with ONLY a JSON object, no markdown fences, no comments, with this exact structure:
+{{
+  "exercises": [
+    {{ "question": "string", "solution": "string" }}
+  ]
+}}
