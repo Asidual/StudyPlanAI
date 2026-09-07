@@ -5,6 +5,7 @@ import { useAppState } from '../state.jsx'
 import { friendlyError } from '../errors.js'
 import Explanation from '../components/Explanation.jsx'
 import Exercise from '../components/Exercise.jsx'
+import FormattedText from '../components/FormattedText.jsx'
 import JobProgress from '../components/JobProgress.jsx'
 import Quiz from '../components/Quiz.jsx'
 
@@ -159,7 +160,7 @@ export default function Lesson() {
   return (
     <article>
       <p className="muted">Giorno {day}</p>
-      <h1>{lesson.title}</h1>
+      <h1><FormattedText inline>{lesson.title}</FormattedText></h1>
       <nav className="stepper">
         {STEPS.map((label, i) => (
           <button key={label} className={i === step ? 'step active' : 'step'} onClick={() => setStep(i)}>
@@ -169,7 +170,7 @@ export default function Lesson() {
       </nav>
 
       {step === 0 && (
-        <Explanation text={lesson.explanation} keyPoints={lesson.key_points} paragraphs={lesson.paragraphs} />
+        <Explanation text={lesson.explanation} keyPoints={lesson.key_points} />
       )}
       {step === 1 && lesson.exercises.map((ex, i) => <Exercise key={i} index={i} exercise={ex} />)}
       {step === 2 && (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getPlan } from '../api.js'
 import { friendlyError } from '../errors.js'
+import FormattedText from '../components/FormattedText.jsx'
 
 export default function Plan() {
   const [plan, setPlan] = useState(null)
@@ -33,7 +34,7 @@ export default function Plan() {
       <p className="muted">
         {plan.total_days} giorni × {plan.minutes_per_day} min — livello {plan.level}
       </p>
-      {plan.summary && <p className="reading">{plan.summary}</p>}
+      {plan.summary && <div className="reading"><FormattedText>{plan.summary}</FormattedText></div>}
       <ol className="daylist">
         {plan.days.map((d) => {
           const done = Boolean(progress[String(d.day)]?.completed_on)
@@ -43,7 +44,7 @@ export default function Plan() {
             <>
               <span className="mark">{done ? '✓' : d.day === plan.current_day ? '▸' : ''}</span>
               <span className="daynum">Giorno {d.day}</span>
-              <span className="daytitle">{d.title}</span>
+              <span className="daytitle"><FormattedText inline>{d.title}</FormattedText></span>
               {d.kind === 'review' && <span className="tag">Ripasso</span>}
               {typeof score === 'number' && (
                 <span className="score">{score}/{progress[String(d.day)].total}</span>

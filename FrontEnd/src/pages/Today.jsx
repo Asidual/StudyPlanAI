@@ -4,6 +4,7 @@ import { getPlan } from '../api.js'
 import { useAppState } from '../state.jsx'
 import { friendlyError } from '../errors.js'
 import ProgressBar from '../components/ProgressBar.jsx'
+import FormattedText from '../components/FormattedText.jsx'
 
 export default function Today() {
   const { state } = useAppState()
@@ -53,8 +54,8 @@ export default function Today() {
     <>
       <section className="card">
         <p className="muted">Giorno {day} di {plan.total_days} — {plan.topic}</p>
-        <h1>{info.title}</h1>
-        <p>{info.goal}</p>
+        <h1><FormattedText inline>{info.title}</FormattedText></h1>
+        <p><FormattedText inline>{info.goal}</FormattedText></p>
         <p className="muted">{plan.minutes_per_day} minuti</p>
         <Link className="btn primary" to={`/day/${day}`}>Inizia</Link>
       </section>

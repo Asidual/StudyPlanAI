@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { friendlyError } from '../errors.js'
+import FormattedText from './FormattedText.jsx'
 
 export default function Quiz({ questions, initialAnswers, initialResult, onSubmit }) {
   const [answers, setAnswers] = useState(initialAnswers || questions.map(() => null))
@@ -42,7 +43,7 @@ export default function Quiz({ questions, initialAnswers, initialResult, onSubmi
     <div className="quiz">
       {questions.map((q, qi) => (
         <fieldset key={qi}>
-          <legend>{qi + 1}. {q.question}</legend>
+          <legend>{qi + 1}. <FormattedText inline>{q.question}</FormattedText></legend>
           {q.options.map((option, oi) => (
             <label key={oi} className={classFor(qi, oi)}>
               <input
@@ -52,7 +53,7 @@ export default function Quiz({ questions, initialAnswers, initialResult, onSubmi
                 disabled={Boolean(result)}
                 onChange={() => setAnswers(answers.map((a, i) => (i === qi ? oi : a)))}
               />
-              {option}
+              <FormattedText inline>{option}</FormattedText>
             </label>
           ))}
         </fieldset>
