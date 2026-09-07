@@ -16,6 +16,8 @@
   --bad-bg: #fbeaea;
   --radius: 10px;
   --shadow: 0 1px 3px rgba(20, 20, 20, 0.08);
+  --code-bg: #eae7de;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -33,6 +35,7 @@
     --bad: #ef9a94;
     --bad-bg: #3a1a18;
     --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --code-bg: #2b2e35;
   }
 }
 
@@ -114,6 +117,95 @@ main {
 
 .reading p:last-child {
   margin-bottom: 0;
+}
+
+/* Key terms: a landmark for the eye on first pass, not louder emphasis — semibold rather than the
+   browser's default bold, and no colour, so it stays a weight cue and does not compete with the
+   accent used for actions. */
+.reading strong,
+.exercise strong,
+.solution strong,
+.keypoints strong {
+  font-weight: 600;
+}
+
+/* Inline code: a quiet chip that does not lift off the baseline or open up the line height. */
+.reading code,
+.exercise code,
+.solution code,
+.keypoints code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  background: var(--code-bg);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+}
+
+.reading pre {
+  background: var(--code-bg);
+  border-radius: var(--radius);
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+}
+
+.reading pre code {
+  padding: 0;
+  background: none;
+}
+
+.reading ul,
+.reading ol,
+.exercise ul,
+.exercise ol,
+.solution ul,
+.solution ol {
+  margin: 0 0 1.4em;
+  padding-left: 1.4em;
+}
+
+.reading li,
+.exercise li,
+.solution li {
+  margin-bottom: 0.4em;
+}
+
+.reading li::marker,
+.exercise li::marker,
+.solution li::marker {
+  color: var(--muted);
+}
+
+.reading li:last-child,
+.exercise li:last-child,
+.solution li:last-child {
+  margin-bottom: 0;
+}
+
+.reading ul:last-child,
+.reading ol:last-child {
+  margin-bottom: 0;
+}
+
+/* Inline maths: KaTeX sizes and aligns its own baseline (that is what "font: normal 1.21em ..." on
+   `.katex` is for) — a paragraph at line-height 1.7 already has the slack a fraction or a
+   superscript needs, so nothing here should touch size or vertical-align. The only thing left to
+   fix is a display formula, which KaTeX renders as a non-wrapping block: give it room on its own
+   line and let it scroll sideways rather than spill past the reading column on a long line. */
+.katex-display {
+  margin: 1.75em 0;
+  padding: 0.2em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* A malformed formula: KaTeX already forces the colour (inline style, can't be overridden here) and
+   carries the parser error in its `title`. The rest should read as "unparsed source", not an alarm —
+   monospace like other code, a quiet dotted rule instead of a solid one, no background. */
+.katex-error {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  border-bottom: 1px dotted currentColor;
+  cursor: help;
 }
 
 /* --- top bar ----------------------------------------------------------- */
@@ -550,19 +642,55 @@ legend {
 /* --- exercises ------------------------------------------------------------------ */
 
 .exercise {
+  max-width: 38rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1rem 1.25rem;
   margin-bottom: 1rem;
 }
 
+.exercise h3 {
+  margin-top: 0;
+}
+
 .exercise .solution {
   background: var(--accent-bg);
   border-radius: var(--radius);
   padding: 0.75rem 1rem;
+  margin-top: 1rem;
+}
+
+/* "Genera altri esercizi" and its progress log come after the exercise list with nothing of their
+   own to sit in (the step has no wrapping element) — a rule and some top space gives that block a
+   place to rest instead of hanging off the last exercise card, and keeps it a secondary action, not
+   the page's primary one. */
+.exercise ~ .progressview,
+.exercise ~ button.primary,
+.exercise ~ p.error {
+  max-width: 38rem;
+}
+
+.exercise ~ .progressview,
+.exercise ~ button.primary {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px dashed var(--border);
 }
 
 /* --- quiz ---------------------------------------------------------------------- */
+
+.quiz {
+  max-width: 38rem;
+}
+
+.quiz fieldset {
+  margin-bottom: 1.25rem;
+}
+
+.quiz legend {
+  font-weight: 700;
+  padding-bottom: 0.3rem;
+}
 
 .quiz .option {
   display: flex;
