@@ -40,3 +40,38 @@ def test_truncated_output_raises_clear_error():
 def test_no_json_at_all_raises():
     with pytest.raises(ModelOutputError, match="No JSON object found"):
         extract_json("I cannot help with that.")
+
+
+def test_extract_json_keeps_latex_whose_command_starts_with_a_json_escape_letter():
+    """A model that forgets to double a backslash must not have its formula silently eaten.
+
+    \\t, \\b, \\f and \\r are valid JSON escapes, so json.loads turns "$\\theta$" into a TAB
+    followed by "heta" instead of failing the way "$\\mathbb{R}$" does.
+    """
+    reply = r'{"explanation": "un angolo $\theta$ e $\frac{1}{2}$ e $\beta$ e $\rightarrow$"}'
+    out = extract_json(reply)["explanation"]
+    assert out == r"un angolo $\theta$ e $\frac{1}{2}$ e $\beta$ e $\rightarrow$"
+    assert not any(c in out for c in "\t\b\f\r")
+
+
+def test_extract_json_leaves_a_correctly_escaped_reply_alone():
+    reply = r'{"explanation": "un angolo $\\theta$"}'
+    assert extract_json(reply)["explanation"] == r"un angolo $\theta$"
+
+
+def test_extract_json_still_honours_real_newlines_and_tabs():
+    """\\n before a letter is a real line break in these explanations - every list item is one."""
+    reply = '{"explanation": "prima riga\\nseconda riga\\n\\nnuovo capoverso\\tcolonna"}'
+    out = extract_json(reply)["explanation"]
+    assert out == "prima riga\nseconda riga\n\nnuovo capoverso\tcolonna"
+
+
+def test_extract_json_repairs_inside_nested_values_too():
+    reply = r'{"quiz": [{"options": ["$\theta$", "$\times$"]}]}'
+    assert extract_json(reply)["quiz"][0]["options"] == [r"$\theta$", r"$\times$"]
+
+
+def test_extract_json_still_raises_on_an_invalid_escape_it_cannot_repair():
+    """\\m is not in the repair set, so this stays the loud failure it already was."""
+    with pytest.raises(ModelOutputError):
+        extract_json(r'{"explanation": "lo spazio $\mathbb{R}^n$"}')
