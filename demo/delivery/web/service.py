@@ -8,6 +8,7 @@ from typing import Callable
 from backends.model import LocalModelClient
 from backends.search import ENV_KEY, make_search_client
 from core.context import BuildContext, PlanInputs
+from core.exercises import MAX_EXERCISES_PER_DAY, generate_more_exercises, remaining_slots
 from core.lesson import generate_lesson
 from core.pipeline import build_plan
 
@@ -171,6 +172,21 @@ def build_lesson_job(cfg: dict, storage, day: int) -> Callable:
     return work
 
 
+def build_exercises_job(cfg: dict, storage, day: int) -> Callable:
+    """Return the work function for an 'exercises' job: one model call appended to the lesson."""
+    def work(report) -> dict:
+        plan = usable_plan(storage)
+        lesson = storage.load_lesson(day)
+        if plan is None or lesson is None:
+            raise ValidationError(f"day {day} has no lesson yet")
+        report(f"Writing more exercises for day {day} with {cfg['model']}")
+        items = generate_more_exercises(LocalModelClient(cfg), plan, day, lesson, report)
+        storage.append_exercises(day, items)
+        report(f"Added {len(items)} exercise(s) to day {day}")
+        return {"added": len(items)}
+    return work
+
+
 # --- lessons and quiz -------------------------------------------------------
 
 def public_lesson(lesson: dict) -> dict:
@@ -186,6 +202,8 @@ def public_lesson(lesson: dict) -> dict:
         **lesson,
         "quiz": quiz,
         "answered": answered,
+        "extra_exercises": list(lesson.get("extra_exercises") or []),
+        "exercises_full": remaining_slots(lesson) <= 0,
     }
     if answered:
         # Graded here, once, so the browser never has to score anything itself.

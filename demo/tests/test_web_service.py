@@ -229,3 +229,20 @@ def test_app_state_reports_an_interrupted_build_and_never_the_api_key(tmp_path):
                                           "minutes_per_day": 30, "level": "beginner"}
     assert state["config"]["search_enabled"] is True
     assert "secret" not in str(state)
+
+
+def test_public_lesson_carries_the_extra_exercises_and_the_cap_flag():
+    lesson = {**LESSON, "extra_exercises": [{"question": "q2", "solution": "s2"}]}
+    public = service.public_lesson(lesson)
+    assert public["extra_exercises"] == [{"question": "q2", "solution": "s2"}]
+    assert public["exercises_full"] is False
+
+
+def test_public_lesson_reports_a_full_day():
+    full = {**LESSON, "exercises": [{"question": f"q{i}", "solution": "s"}
+                                    for i in range(service.MAX_EXERCISES_PER_DAY)]}
+    assert service.public_lesson(full)["exercises_full"] is True
+
+
+def test_public_lesson_defaults_extra_exercises_for_an_older_lesson():
+    assert service.public_lesson(dict(LESSON))["extra_exercises"] == []

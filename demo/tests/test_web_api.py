@@ -333,3 +333,50 @@ def test_ui_blocks_path_traversal_out_of_dist(tmp_path):
         absolute = str(secret).replace("\\", "/")
         r = c.get("/" + absolute)
         assert "classified" not in r.text
+
+
+# --- more exercises --------------------------------------------------------
+
+MORE = {"exercises": [{"question": "nuovo", "solution": "sol"}]}
+
+
+def test_post_exercises_appends_to_the_lesson(client):
+    client.storage.save_plan(PLAN)
+    client.storage.save_lesson(1, dict(LESSON))
+    model = FakeModel([MORE])
+    with patch.object(service, "LocalModelClient", lambda cfg: model):
+        r = client.post("/api/lesson/1/exercises")
+        assert r.status_code == 202
+        wait_for(client.runner.get(r.json()["job_id"]), "done")
+    assert client.storage.load_lesson(1)["extra_exercises"] == MORE["exercises"]
+    assert "nuovo" not in model.prompts[0]  # it was not in the day yet
+
+
+def test_post_exercises_404s_without_a_lesson(client):
+    client.storage.save_plan(PLAN)
+    assert client.post("/api/lesson/1/exercises").status_code == 404
+
+
+def test_post_exercises_400s_on_a_day_outside_the_plan(client):
+    client.storage.save_plan(PLAN)
+    assert client.post("/api/lesson/9/exercises").status_code == 400
+
+
+def test_post_exercises_400s_when_the_day_is_full(client):
+    client.storage.save_plan(PLAN)
+    full = {**LESSON, "exercises": [{"question": f"q{i}", "solution": "s"}
+                                    for i in range(service.MAX_EXERCISES_PER_DAY)]}
+    client.storage.save_lesson(1, full)
+    r = client.post("/api/lesson/1/exercises")
+    assert r.status_code == 400 and "maximum" in r.json()["error"]
+
+
+def test_post_exercises_409s_while_another_job_runs(client):
+    client.storage.save_plan(PLAN)
+    client.storage.save_lesson(1, dict(LESSON))
+    release = threading.Event()
+    client.runner.start("plan", lambda report: (release.wait(2), {})[-1])  # the file's own idiom
+    try:
+        assert client.post("/api/lesson/1/exercises").status_code == 409
+    finally:
+        release.set()

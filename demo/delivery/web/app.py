@@ -155,6 +155,21 @@ def create_app(cfg: dict, storage, environ: Mapping | None = None,
             return JSONResponse({"already": True}, status_code=200)
         return _start("lesson", service.build_lesson_job(cfg, storage, day))
 
+    @app.post("/api/lesson/{day}/exercises", status_code=202)
+    def post_exercises(day: int):
+        plan, missing = plan_or_error()
+        if missing:
+            return missing
+        if not 1 <= day <= plan["total_days"]:
+            return _error(400, f"day must be between 1 and {plan['total_days']}")
+        lesson = storage.load_lesson(day)
+        if lesson is None:
+            return _error(404, f"day {day} has no lesson yet")
+        if service.remaining_slots(lesson) <= 0:
+            return _error(400, f"day {day} already has the maximum of "
+                               f"{service.MAX_EXERCISES_PER_DAY} exercises")
+        return _start("exercises", service.build_exercises_job(cfg, storage, day))
+
     @app.post("/api/lesson/{day}/quiz")
     def post_quiz(day: int, body: QuizRequest):
         if day < 1:
