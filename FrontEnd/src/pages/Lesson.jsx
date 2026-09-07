@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { completeDay, generateLesson, getLesson, getPlan, getState, submitQuiz } from '../api.js'
+import { completeDay, generateExercises, generateLesson, getLesson, getPlan, getState, submitQuiz } from '../api.js'
 import { useAppState } from '../state.jsx'
 import { friendlyError } from '../errors.js'
 import Explanation from '../components/Explanation.jsx'
@@ -20,6 +20,7 @@ function normalizeLesson(l) {
     explanation: l.explanation || '',
     key_points: l.key_points || [],
     exercises: l.exercises || [],
+    extra_exercises: l.extra_exercises || [],
     quiz: l.quiz || [],
   }
 }
@@ -37,6 +38,10 @@ export default function Lesson() {
   // away to re-read the explanation and back to the quiz still shows it corrected and locked,
   // even though `lesson.answered` only catches up once `load()` re-fetches from the server.
   const [quizAttempt, setQuizAttempt] = useState(null) // { answers, result }
+  // A second, smaller job than the lesson's own: it must not replace the whole page with a
+  // progress view, only the area under the exercises.
+  const [exerciseJob, setExerciseJob] = useState(null)
+  const [exerciseError, setExerciseError] = useState(null)
 
   // Tracks the day actually on screen so callbacks created for an earlier day (see onDone/onError
   // below) can tell they are stale once the user has navigated on, instead of writing their result
@@ -106,6 +111,7 @@ export default function Lesson() {
     let cancelled = false
     const isCurrent = () => !cancelled
     setLesson(null); setStep(0); setError(null); setJob(null); setPlan(null); setQuizAttempt(null)
+    setExerciseJob(null); setExerciseError(null)
     load(isCurrent)
     loadPlan(isCurrent)
     return () => { cancelled = true }
@@ -157,6 +163,18 @@ export default function Lesson() {
     return result
   }
 
+  async function moreExercises() {
+    setExerciseError(null)
+    try {
+      const started = await generateExercises(day)
+      if (started?.job_id) setExerciseJob(started.job_id)
+    } catch (e) {
+      setExerciseError(friendlyError(e))
+    }
+  }
+
+  const allExercises = [...lesson.exercises, ...lesson.extra_exercises]
+
   return (
     <article>
       <p className="muted">Giorno {day}</p>
@@ -172,7 +190,28 @@ export default function Lesson() {
       {step === 0 && (
         <Explanation text={lesson.explanation} keyPoints={lesson.key_points} />
       )}
-      {step === 1 && lesson.exercises.map((ex, i) => <Exercise key={i} index={i} exercise={ex} />)}
+      {step === 1 && (
+        <>
+          {allExercises.map((ex, i) => <Exercise key={i} index={i} exercise={ex} />)}
+          {exerciseJob ? (
+            <JobProgress
+              key={exerciseJob}
+              jobId={exerciseJob}
+              kind="exercises"
+              onDone={() => {
+                setExerciseJob(null)
+                // Re-read from the server rather than splicing the reply into state: what is on
+                // screen then is what is on disk. Same day guard as the lesson's own job.
+                load(() => dayRef.current === day)
+              }}
+              onError={(message) => { setExerciseJob(null); setExerciseError(message) }}
+            />
+          ) : !lesson.exercises_full && (
+            <button className="primary" onClick={moreExercises}>Genera altri esercizi</button>
+          )}
+          {exerciseError && <p className="error">{exerciseError}</p>}
+        </>
+      )}
       {step === 2 && (
         <>
           <Quiz
