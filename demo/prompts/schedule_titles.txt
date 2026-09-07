@@ -13,7 +13,7 @@ Days (write one entry for EACH of the {total_days} days, keeping the same day nu
 {days_block}
 
 Rules:
-- "title": specific and concrete, at most 80 characters, derived from the day's outcomes (e.g. "Gradient descent: the update rule step by step"). Never generic.
+- "title": specific and concrete, at most 80 characters, derived from the day's outcomes (e.g. "Gradient descent: the update rule step by step"). Never generic. Plain text only: no LaTeX, no dollar signs, no backticks, no asterisks — a title is also printed in a terminal, where nothing is rendered. If the subject needs a mathematical symbol, write it as a plain Unicode character, like ℝⁿ, √ or ≤.
 - "goal": one sentence, what the learner will be able to do at the end of the day.
 - "prerequisites": which earlier days or concepts are needed, or "none". Never refer to a later day.
 - Study days teach the listed outcomes and nothing else. Practice days consolidate their module with exercises. Review days integrate the modules listed and prepare for what comes next; the last day is the final review.

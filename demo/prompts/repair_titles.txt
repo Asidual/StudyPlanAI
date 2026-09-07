@@ -16,6 +16,7 @@ Reviewer's issues:
 {issues_block}
 
 Rewrite days {flagged_days}. For each, write a new specific title (at most 80 characters), a one-sentence goal and a prerequisites note ("none" or earlier days only) that resolve the issues raised for that day without creating new forward references or duplicates.
+Titles are plain text only: no LaTeX, no dollar signs, no backticks, no asterisks; write a mathematical symbol as a plain Unicode character, like ℝⁿ, √ or ≤.
 
 Respond with ONLY a JSON object, no markdown, no comments, with this exact structure:
 {{

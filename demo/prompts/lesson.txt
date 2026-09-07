@@ -14,7 +14,13 @@ Goal of the day: {goal}
 Prerequisites: {prerequisites}
 
 Write today's lesson. Rules:
-- The explanation must be complete and self-contained, sized for about {explanation_minutes} minutes of reading, written for a {level} learner. Use concrete examples. Use plain text; you may use simple numbered or bulleted lists and inline code, but no markdown headers. Break the explanation into paragraphs separated by a blank line; if you use a numbered or bulleted list, put each item on its own line rather than running it into the surrounding sentence.
+- The explanation must be complete and self-contained, sized for about {explanation_minutes} minutes of reading, written for a {level} learner. Use concrete examples.
+- Formatting. It applies to the explanation, the key points, every exercise and its solution, and every quiz question and option:
+  - write every formula, symbol and variable in LaTeX between single dollar signs, like $\sqrt{{x^2 + y^2}}$ or $v = (3, 2)$, and between double dollar signs, like $$A\mathbf{{x}} = \mathbf{{b}}$$, for a formula that deserves a line of its own;
+  - mark the three to six key terms of the day in bold, with double asterisks, at their first occurrence only and nowhere else;
+  - write code, identifiers, file names and literal character sequences between backticks;
+  - separate paragraphs with a blank line, and start each item of a list on its own line with "- " or "1. ";
+  - do not use headings of any kind.
 - Give 3 exercises of increasing difficulty, each with a solution.
 - Give a 4-question multiple-choice quiz with exactly 4 options each and the index (0-3) of the correct option.
 

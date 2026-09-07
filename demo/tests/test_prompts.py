@@ -116,3 +116,16 @@ def test_issues_block():
         "- day 3 (duplicate): Repeats day 2. Fix: Focus on pruning.\n"
         "- plan-wide (other): Too dense.")
     assert render_issues_block([]) == "(none)"
+
+
+def test_lesson_prompt_asks_for_latex_bold_and_code():
+    rendered = load_prompt("lesson")
+    assert "$$" in rendered
+    assert "double asterisks" in rendered
+    assert "backticks" in rendered
+
+
+@pytest.mark.parametrize("name", ["schedule_titles", "repair_titles"])
+def test_title_prompts_forbid_markup(name):
+    """A day title reaches the terminal through demo.py status, where nothing renders."""
+    assert "no LaTeX" in load_prompt(name)
